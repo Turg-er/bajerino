@@ -15,6 +15,8 @@
 namespace {
 
 const QChar STARTING_CHAR(L'一');
+constexpr qsizetype IV_SIZE = 16;
+constexpr qsizetype CIPHER_BLOCK_SIZE = 16;
 
 using EVP_CIPHER_CTX_ptr =
     std::unique_ptr<EVP_CIPHER_CTX, decltype(&::EVP_CIPHER_CTX_free)>;
@@ -159,7 +161,7 @@ QString encryptMessage(QStringView message, QStringView encryptionPassword)
     {
         auto encryptionKey = deriveEncryptionKey(encryptionPassword);
 
-        std::array<unsigned char, 16> iv{};
+        std::array<unsigned char, IV_SIZE> iv{};
         if (RAND_bytes(iv.data(), static_cast<int>(iv.size())) != 1)
         {
             throw std::runtime_error("RAND_bytes failed");
@@ -179,6 +181,14 @@ QString encryptMessage(QStringView message, QStringView encryptionPassword)
     {
         return "";
     }
+}
+
+qsizetype encryptedMessageLength(QStringView message)
+{
+    // The padding is always added. If the message already fills the last block,
+    // it takes up an additional block.
+    const auto blocks = message.toUtf8().size() / CIPHER_BLOCK_SIZE + 1;
+    return IV_SIZE + blocks * CIPHER_BLOCK_SIZE;
 }
 
 bool isMaybeEncrypted(QStringView message)
