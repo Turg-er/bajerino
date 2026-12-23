@@ -87,6 +87,8 @@ enum class MessageFlag : std::int64_t {
     GigantifiedEmote = (1LL << 49),
     TwitchGif = (1LL << 50),
     ExtendedClientNonce = (1LL << 51),
+    /// "joined channel", "Server connection timed out, reconnecting", etc.
+    ConnectionNotice = (1LL << 52),
     /// Message is possibly encrypted but could not be decrypted
     MaybeEncrypted = (1LL << 62),
     /// Message was encrypted and successfully decrypted

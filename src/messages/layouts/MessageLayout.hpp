@@ -128,6 +128,7 @@ private:
                     bool shouldInvalidateBuffer, bool retainContainer);
     void actuallyLayout(const MessageLayoutContext &ctx);
     void updateBuffer(QPixmap *buffer, const MessagePaintContext &ctx);
+    bool connectionMessageExpired(int delay) const;
 
     // Create new buffer if required, returning the buffer
     QPixmap *ensureBuffer(QPainter &painter, qreal width, bool clear);
@@ -153,6 +154,7 @@ private:
     bool centerBadges_ = false;
     bool autoModReviewExpanded_ = false;
     bool showHighlights_ = true;
+    bool connectionMessageHidden_ = false;
     MessageElementFlags currentWordFlags_;
 
 #ifdef FOURTF

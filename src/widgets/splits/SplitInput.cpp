@@ -36,6 +36,7 @@
 #include "singletons/Settings.hpp"
 #include "singletons/Theme.hpp"
 #include "singletons/ThemeCustomization.hpp"
+#include "singletons/UrlShortener.hpp"
 #include "singletons/WindowManager.hpp"
 #include "util/Helpers.hpp"
 #include "util/LayoutCreator.hpp"
@@ -77,6 +78,7 @@
 #include <QPaintEvent>
 #include <QProgressBar>
 #include <QPushButton>
+#include <QScreen>
 #include <QShowEvent>
 #include <QSignalBlocker>
 #include <QSizePolicy>
@@ -382,11 +384,14 @@ protected:
             QRect imageArea =
                 cellRect.adjusted(imageMargin, imageMargin, -imageMargin,
                                   -(nameHeight + imageMargin));
-            const auto &image = emote->images.getImageOrLoaded(
-                this->scale(), ImageSet::ScaleMode::Exact);
-            if (image != nullptr)
+            if (!imageArea.isEmpty())
             {
-                if (auto pixmap = image->pixmapOrLoad())
+                const auto requestedScale =
+                    std::max(1.0, (imageArea.height() / 28.0) *
+                                      this->devicePixelRatio());
+                const auto &image = emote->images.getImageOrLoaded(
+                    requestedScale, ImageSet::ScaleMode::Exact);
+                if (auto pixmap = image ? image->pixmapOrLoad() : std::nullopt)
                 {
                     const auto imageSize =
                         QSize(image->width(), image->height());
@@ -459,8 +464,10 @@ protected:
             {
                 if (const auto *item = model->emoteAt(row))
                 {
-                    this->setToolTip(item->displayName + QStringLiteral(" · ") +
-                                     item->providerName);
+                    this->setToolTip((item->displayName +
+                                      QStringLiteral(" · ") +
+                                      item->providerName)
+                                         .toHtmlEscaped());
                     BaseWidget::mouseMoveEvent(event);
                     return;
                 }
@@ -1075,6 +1082,11 @@ SplitInput::SplitInput(QWidget *parent, Split *_chatWidget,
     std::ignore = this->ui_.textEdit->imagePasted.connect(
         [this](const QMimeData *source) {
             this->handleImagePaste(source);
+        });
+
+    std::ignore = this->ui_.textEdit->urlPasted.connect(
+        [this](const QString &url, QTextCursor cursor) {
+            this->handleUrlPaste(url, cursor);
         });
 
     // NOLINTNEXTLINE(cppcoreguidelines-prefer-member-initializer)
@@ -1747,6 +1759,69 @@ void SplitInput::handleImagePaste(const QMimeData *source)
 
     QPointer<ResizingTextEdit> edit = this->ui_.textEdit;
     imageUploader->upload(std::move(images.value()), channel, edit);
+}
+
+void SplitInput::handleUrlPaste(const QString &url, QTextCursor cursor)
+{
+    if (!getSettings()->urlShortenerEnabled)
+    {
+        return;
+    }
+
+    auto channel = this->replyChannel_.lock();
+    if (!channel)
+    {
+        channel = this->split_->getSelectedChannel();
+    }
+
+    if (!channel)
+    {
+        return;
+    }
+
+    if (getSettings()->askOnUrlShorten.getValue())
+    {
+        QMessageBox msgBox(this->window());
+        msgBox.setWindowTitle("Bajerino");
+        msgBox.setText("URL Shortener");
+        msgBox.setInformativeText(
+            QString(
+                "You are about to shorten this URL using a 3rd party service "
+                "not in control of the Bajerino team.\n"
+                "URL: %1\n"
+                "The service may collect and store the URLs you submit. "
+                "Are you okay with this?")
+                .arg(url.left(80) + (url.length() > 80 ? "..." : "")));
+
+        auto *cancel = msgBox.addButton(QMessageBox::Cancel);
+        auto *yes = msgBox.addButton(QMessageBox::Yes);
+        auto *yesDontAskAgain =
+            msgBox.addButton("Yes, don't ask again", QMessageBox::YesRole);
+
+        msgBox.setDefaultButton(QMessageBox::Yes);
+
+        msgBox.exec();
+
+        auto *clickedButton = msgBox.clickedButton();
+
+        if (clickedButton == yesDontAskAgain)
+        {
+            getSettings()->askOnUrlShorten.setValue(false);
+        }
+        else if (clickedButton == yes)
+        {
+            // Continue
+        }
+        else
+        {
+            // URL is already in the text input.
+            return;
+        }
+    }
+
+    QPointer<ResizingTextEdit> edit = this->ui_.textEdit;
+
+    getApp()->getUrlShortener()->shorten(url, channel, edit, cursor);
 }
 
 void SplitInput::initLayout()
@@ -2725,8 +2800,9 @@ void SplitInput::openEmotePopup()
 
                     // If symbol before cursor isn't space or empty
                     // Then insert space before emote.
-                    if (cursor.position() > 0 &&
-                        !this->getInputText()[cursor.position() - 1].isSpace())
+                    const auto start = cursor.selectionStart();
+                    if (start > 0 &&
+                        !cursor.document()->characterAt(start - 1).isSpace())
                     {
                         textToInsert = " " + textToInsert;
                     }
@@ -4394,7 +4470,8 @@ void SplitInput::updateCompletionPopup()
     this->commandAssistanceDismissed_ = false;
     this->updateCommandArgumentHint(text, cursorPosition);
 
-    bool showEmoteCompletion = getSettings()->emoteCompletionWithColon;
+    bool showEmoteCompletion =
+        channel != nullptr && getSettings()->emoteCompletionWithColon;
     bool showUsernameCompletion =
         tc != nullptr && getSettings()->showUsernameCompletionMenu;
     bool showCommandCompletion =
@@ -4741,7 +4818,15 @@ void SplitInput::showCompletionPopup(const QString &text, CompletionKind kind)
     auto pos = this->mapToGlobal(QPoint{0, 0}) - QPoint(0, popup->height()) +
                QPoint((this->width() - popup->width()) / 2, 0);
 
-    popup->move(pos);
+    if (auto *screen = this->screen())
+    {
+        if (pos.y() < screen->availableGeometry().top())
+        {
+            pos.setY(this->mapToGlobal(QPoint{0, this->height()}).y());
+        }
+    }
+
+    popup->moveTo(pos, widgets::BoundsChecking::DesiredPosition);
     popup->show();
 }
 
@@ -4767,6 +4852,15 @@ void SplitInput::insertCompletionText(const QString &input_) const
 
     for (int i = std::clamp(position, 0, (int)text.length() - 1); i >= 0; i--)
     {
+        if (text[i].isSpace())
+        {
+            break;
+        }
+        if (i != 0 && !text[i - 1].isSpace())
+        {
+            continue;
+        }
+
         bool done = false;
         if (text[i] == ':')
         {
@@ -5865,15 +5959,21 @@ void SplitInput::updateChannel()
     this->updateMultiChannelDestinationButton();
 
     auto refreshSelectedChannelState = [this] {
+        this->hideCompletionPopup();
         auto selected = this->split_->getSelectedChannel();
-        if (selected == nullptr)
+        if (this->emotePopup_)
         {
-            return;
+            this->emotePopup_->loadChannel(selected);
         }
-
-        if (this->replyTarget_ && this->replyChannel_.lock() != selected)
+        if (this->replyTarget_ &&
+            (!selected || this->replyChannel_.lock() != selected))
         {
             this->setReply(nullptr, {});
+        }
+        if (!selected)
+        {
+            this->ui_.textEdit->setCompleter(nullptr);
+            return;
         }
 
         this->ui_.textEdit->setCompleter(

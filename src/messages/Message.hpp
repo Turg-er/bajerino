@@ -13,6 +13,7 @@
 #include <QColor>
 #include <QDateTime>
 
+#include <chrono>
 #include <cinttypes>
 #include <functional>
 #include <memory>
@@ -70,6 +71,8 @@ struct Message {
     QString channelName;
     QColor usernameColor;
     QDateTime timestamp;
+    std::chrono::steady_clock::time_point createdAt =
+        std::chrono::steady_clock::now();
 
     /// List of Twitch badges associated with this message
     std::vector<TwitchBadge> twitchBadges;
@@ -152,6 +155,10 @@ struct Message {
     /// Returns true if the author only has this badge in the source channel of
     /// a shared chat message (i.e. not in the channel showing the message).
     bool isSourceOnlyBadge(const TwitchBadge &badge) const;
+
+    bool isConnectionMessage() const;
+    /// Time since this message was created (not when it was sent).
+    std::chrono::milliseconds age() const;
 
     QString getHeaderText() const;
 

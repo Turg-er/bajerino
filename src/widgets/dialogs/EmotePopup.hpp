@@ -14,8 +14,6 @@
 #include <QTimer>
 
 #include <optional>
-#include <unordered_map>
-#include <vector>
 
 namespace chatterino {
 

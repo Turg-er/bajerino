@@ -12,6 +12,61 @@
 #include "providers/tiktok/TikTokAccount.hpp"
 #include "providers/twitch/TwitchAccount.hpp"  // IWYU pragma: keep
 #include "providers/youtube/YouTubeAccount.hpp"
+#include "singletons/Settings.hpp"
+
+#include <QRegularExpression>
+
+#include <algorithm>
+#include <utility>
+#include <vector>
+
+namespace {
+
+/// Returns true if every match of `re` in `message` is part of a link to
+/// `domain` (or one of its subdomains).
+bool onlyMatchesInsideDomain(const QRegularExpression &re,
+                             const QString &message, const QString &domain)
+{
+    static const QRegularExpression schemeRegex(R"(^https?://)");
+
+    auto host = domain.trimmed().toLower();
+    host.remove(schemeRegex);
+    host =
+        host.section('/', 0, 0).section('?', 0, 0).section('#', 0, 0).section(
+            ':', 0, 0);
+    if (host.isEmpty())
+    {
+        return false;
+    }
+
+    const QRegularExpression domainRegex(
+        QStringLiteral(
+            R"((?i)(?<![A-Z0-9.-])(?:[A-Z0-9-]+\.)*%1(?![A-Z0-9.-]))")
+            .arg(QRegularExpression::escape(host)));
+
+    std::vector<std::pair<qsizetype, qsizetype>> domains;
+    for (const auto &match : domainRegex.globalMatch(message))
+    {
+        domains.emplace_back(match.capturedStart(), match.capturedEnd());
+    }
+
+    for (const auto &match : re.globalMatch(message))
+    {
+        const auto inside =
+            std::ranges::any_of(domains, [&match](const auto &range) {
+                return match.capturedStart() >= range.first &&
+                       match.capturedEnd() <= range.second;
+            });
+        if (!inside)
+        {
+            return false;
+        }
+    }
+
+    return true;
+}
+
+}  // namespace
 
 namespace chatterino::highlights {
 
@@ -86,9 +141,13 @@ HighlightCheck YourUsernameHighlight::buildCheck() const
         return {};
     }
 
+    const auto ignoredDomain = getSettings()->blockDomainHighlights
+                                   ? getSettings()->yourDomain.getValue()
+                                   : QString{};
+
     return {
-        [highlight = *this, twitchRe, kickRe, youtubeRe,
-         tiktokRe](const Params &p) -> std::optional<HighlightResult> {
+        [highlight = *this, twitchRe, kickRe, youtubeRe, tiktokRe,
+         ignoredDomain](const Params &p) -> std::optional<HighlightResult> {
             if (p.self)
             {
                 return std::nullopt;
@@ -99,6 +158,12 @@ HighlightCheck YourUsernameHighlight::buildCheck() const
                 case MessagePlatform::AnyOrTwitch: {
                     if (!twitchRe ||
                         !twitchRe->match(p.originalMessage).hasMatch())
+                    {
+                        return std::nullopt;
+                    }
+                    if (!ignoredDomain.isEmpty() &&
+                        onlyMatchesInsideDomain(*twitchRe, p.originalMessage,
+                                                ignoredDomain))
                     {
                         return std::nullopt;
                     }

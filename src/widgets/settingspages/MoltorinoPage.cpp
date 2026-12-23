@@ -2229,6 +2229,47 @@ MoltorinoPage::MoltorinoPage()
         ->setToolTip("Choose when the inline Delete action appears beside "
                      "messages sent by the selected account.");
 
+    const auto connectionMessageSeconds = [](const QString &text) {
+        if (text == "Right away")
+        {
+            return 0;
+        }
+        // "Never", or anything typed without a number in it
+        return fuzzyToInt(text, -1);
+    };
+    auto *hideConnectionMessages = view->addDropdown<int>(
+        "Hide connection messages",
+        {"Never", "Right away", "10s", "30s", "60s", "120s", "300s"},
+        s.hideConnectionMessagesAfter,
+        [](auto val) {
+            if (val < 0)
+            {
+                return QString("Never");
+            }
+            if (val == 0)
+            {
+                return QString("Right away");
+            }
+            return QString::number(val) + "s";
+        },
+        [connectionMessageSeconds](const auto &args) {
+            return connectionMessageSeconds(args.value);
+        },
+        true,
+        "Hides messages about the chat connection, like \"connected\", "
+        "\"disconnected\", \"joined channel\" and \"Server connection timed "
+        "out, reconnecting\", after this many seconds. You can also type your "
+        "own number of seconds.");
+    // Apply a typed value when Enter is pressed or the box loses focus,
+    // instead of letting the combo box append it to the preset list
+    hideConnectionMessages->setInsertPolicy(QComboBox::NoInsert);
+    QObject::connect(
+        hideConnectionMessages->lineEdit(), &QLineEdit::editingFinished, this,
+        [hideConnectionMessages, connectionMessageSeconds] {
+            getSettings()->hideConnectionMessagesAfter =
+                connectionMessageSeconds(hideConnectionMessages->currentText());
+        });
+
     SettingWidget::checkbox("Continuous background across splits",
                             s.continuousSplitBackground)
         ->addKeywords({"wallpaper", "image", "video"})
@@ -2236,6 +2277,17 @@ MoltorinoPage::MoltorinoPage()
 
     SettingWidget::checkbox("Make #channel names clickable", s.linkChannelNames)
         ->setTooltip("Open Twitch channels in an existing tab or a new tab.")
+        ->addTo(*view);
+
+    SettingWidget::checkbox("Block domain highlights", s.blockDomainHighlights)
+        ->setTooltip("Prevent your own domain from triggering username mention "
+                     "highlights. Links remain clickable.")
+        ->addTo(*view);
+
+    SettingWidget::lineEdit("Your domain", s.yourDomain, "e.g. wydios.de")
+        ->setTooltip("Your domain, without https:// or a path. Subdomains are "
+                     "included automatically.")
+        ->conditionallyEnabledBy(s.blockDomainHighlights)
         ->addTo(*view);
 
     SettingWidget::checkbox("Show Bluzyrino badges", s.showBadgesBluzyrino)
@@ -2435,6 +2487,17 @@ MoltorinoPage::MoltorinoPage()
                             s.showUsercardNameHistoryButton)
         ->setTooltip(
             "Show a compact usercard button for previous Twitch names.")
+        ->addTo(*view);
+    SettingWidget::checkbox("Show usercard banners", s.showUsercardBanners)
+        ->setTooltip("Show the user's profile banner on their usercard if they "
+                     "have one.")
+        ->addTo(*view);
+    const std::vector<std::pair<QString, QVariant>> bannerDisplayModes{
+        {"Above usercard", "above"}, {"Behind profile", "background"}};
+    SettingWidget::dropdown("Banner display", s.usercardBannerDisplayMode,
+                            bannerDisplayModes)
+        ->setTooltip("Choose where the user's profile banner is displayed.")
+        ->conditionallyEnabledBy(s.showUsercardBanners)
         ->addTo(*view);
 
     view->addSubtitle("Actions");

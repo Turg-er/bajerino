@@ -930,7 +930,9 @@ std::unique_ptr<QMenu> SplitHeader::createMainMenu()
                     h->getDisplaySequence(HotkeyCategory::Split, "delete"),
                     this->split_, &Split::deleteFromContainer);
     menu->addAction(
-        "Change channel",
+        this->split_->getChannel()->getType() == Channel::Type::TwitchActivity
+            ? "Edit activity feed"
+            : "Change channel",
         h->getDisplaySequence(HotkeyCategory::Split, "changeChannel"),
         this->split_, &Split::changeChannel);
     menu->addSeparator();

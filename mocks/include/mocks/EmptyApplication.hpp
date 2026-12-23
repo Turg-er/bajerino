@@ -84,6 +84,11 @@ public:
         return nullptr;
     }
 
+    WydiosBadges *getWydiosBadges() override
+    {
+        return nullptr;
+    }
+
     BadgeHQBadges *getBadgeHQBadges() override
     {
         return nullptr;
@@ -302,6 +307,13 @@ public:
     ImageUploader *getImageUploader() override
     {
         assert(false && "EmptyApplication::getImageUploader was called without "
+                        "being initialized");
+        return nullptr;
+    }
+
+    UrlShortener *getUrlShortener() override
+    {
+        assert(false && "EmptyApplication::getUrlShortener was called without "
                         "being initialized");
         return nullptr;
     }

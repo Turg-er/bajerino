@@ -22,6 +22,8 @@ public:
     ResizingTextEdit();
     ~ResizingTextEdit() override;
 
+    void insertFromMimeData(const QMimeData *source) override;
+
     QSize sizeHint() const override;
     QSize minimumSizeHint() const override;
 
@@ -34,6 +36,7 @@ public:
     pajlada::Signals::NoArgSignal focused;
     pajlada::Signals::NoArgSignal focusLost;
     pajlada::Signals::Signal<const QMimeData *> imagePasted;
+    pajlada::Signals::Signal<const QString &, QTextCursor> urlPasted;
     pajlada::Signals::Signal<QMenu *, QPoint> contextMenuRequested;
     pajlada::Signals::Signal<TabCompletionModel *, int> tabCompletionChanged;
     pajlada::Signals::NoArgSignal tabCompletionHidden;
@@ -60,7 +63,6 @@ protected:
     void focusOutEvent(QFocusEvent *event) override;
 
     bool canInsertFromMimeData(const QMimeData *source) const override;
-    void insertFromMimeData(const QMimeData *source) override;
 
     void contextMenuEvent(QContextMenuEvent *event) override;
 

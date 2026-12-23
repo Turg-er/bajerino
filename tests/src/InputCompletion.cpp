@@ -17,10 +17,13 @@
 #include "mocks/Helix.hpp"
 #include "mocks/Logging.hpp"
 #include "mocks/TwitchIrcServer.hpp"
+#include "providers/seventv/SeventvPersonalEmotes.hpp"
 #include "providers/twitch/TwitchAccount.hpp"
 #include "providers/twitch/TwitchChannel.hpp"
 #include "singletons/Paths.hpp"
 #include "singletons/Settings.hpp"
+#include "singletons/Theme.hpp"
+#include "singletons/WindowManager.hpp"
 #include "Test.hpp"
 #include "widgets/splits/InputCompletionPopup.hpp"
 
@@ -46,6 +49,8 @@ class MockApplication : public mock::BaseApplication
 public:
     explicit MockApplication(const QString &settingsData)
         : BaseApplication(settingsData)
+        , windowManager(this->args_, this->paths_, this->settings, this->theme,
+                        this->fonts)
     {
     }
 
@@ -79,6 +84,16 @@ public:
         return &this->seventvEmotes;
     }
 
+    SeventvPersonalEmotes *getSeventvPersonalEmotes() override
+    {
+        return &this->seventvPersonalEmotes;
+    }
+
+    WindowManager *getWindows() override
+    {
+        return &this->windowManager;
+    }
+
     ILogging *getChatLogger() override
     {
         return &this->logging;
@@ -91,6 +106,8 @@ public:
     BttvEmotes bttvEmotes;
     FfzEmotes ffzEmotes;
     SeventvEmotes seventvEmotes;
+    SeventvPersonalEmotes seventvPersonalEmotes;
+    WindowManager windowManager;
 };
 
 void containsRoughly(std::span<EmoteItem> span, const std::set<QString> &values)

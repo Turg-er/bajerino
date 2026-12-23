@@ -163,12 +163,13 @@ enum class MessageElementFlag : int64_t {
     BadgeBadgeHQ = (1LL << 48),
     ChannelAvatar = (1LL << 53),
     NoUsernamePaint = (1LL << 54),
+    BadgeWydios = (1LL << 55),
 
     Badges = BadgeGlobalAuthority | BadgePredictions | BadgeChannelAuthority |
         BadgeSubscription | BadgeVanity | BadgeChatterino | BadgeSevenTV |
         BadgeFfz | BadgeSharedChannel | BadgeBttv | BadgeHomies |
         BadgeMoltorino | BadgeDecrypted | BadgeFfzAp | BadgeBluzyrino |
-        BadgeJilChat | BadgeBadgeHQ,
+        BadgeJilChat | BadgeWydios | BadgeBadgeHQ,
 
     ChannelName = (1LL << 20),
 

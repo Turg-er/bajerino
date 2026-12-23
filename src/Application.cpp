@@ -39,9 +39,11 @@
 #include "providers/twitch/ChannelPointsFarm.hpp"
 #include "providers/twitch/eventsub/Controller.hpp"
 #include "providers/twitch/TwitchBadges.hpp"
+#include "providers/wydios/WydiosBadges.hpp"
 #include "providers/youtube/YouTubeChatServer.hpp"
 #include "singletons/ImageUploader.hpp"
 #include "singletons/NativeMessaging.hpp"
+#include "singletons/UrlShortener.hpp"
 #ifdef CHATTERINO_HAVE_PLUGINS
 #    include "controllers/plugins/PluginController.hpp"
 #endif
@@ -200,6 +202,7 @@ Application::Application(Settings &_settings, const Paths &paths,
                                 *this->fonts))
     , toasts(new Toasts)
     , imageUploader(new ImageUploader)
+    , urlShortener(new UrlShortener)
     , seventvAPI(new SeventvAPI)
     , crashHandler(new CrashHandler(paths))
 
@@ -216,6 +219,7 @@ Application::Application(Settings &_settings, const Paths &paths,
     , ffzApBadges(new FfzApBadges)
     , bluzyrinoBadges(new BluzyrinoBadges)
     , jilChatBadges(new JilChatBadges)
+    , wydiosBadges(new WydiosBadges)
     , badgeHQBadges(new BadgeHQBadges)
     , potatCommands(new PotatCommands)
     , bttvBadges(new BttvBadges)
@@ -294,6 +298,7 @@ void Application::initialize(Settings &settings, const Paths &paths)
     this->ffzApBadges->initialize();
     this->bluzyrinoBadges->initialize();
     this->jilChatBadges->initialize();
+    this->wydiosBadges->initialize();
     this->badgeHQBadges->initialize();
     this->moltorinoSupporterBadges->initialize();
 
@@ -670,6 +675,14 @@ ImageUploader *Application::getImageUploader()
     return this->imageUploader.get();
 }
 
+UrlShortener *Application::getUrlShortener()
+{
+    assertInGuiThread();
+    assert(this->urlShortener);
+
+    return this->urlShortener.get();
+}
+
 SeventvAPI *Application::getSeventvAPI()
 {
     assertInGuiThread();
@@ -851,6 +864,12 @@ JilChatBadges *Application::getJilChatBadges()
     return this->jilChatBadges.get();
 }
 
+WydiosBadges *Application::getWydiosBadges()
+{
+    assert(this->wydiosBadges);
+    return this->wydiosBadges.get();
+}
+
 BadgeHQBadges *Application::getBadgeHQBadges()
 {
     assert(this->badgeHQBadges);
@@ -938,6 +957,7 @@ void Application::stop()
     this->ffzApBadges.reset();
     this->bluzyrinoBadges.reset();
     this->jilChatBadges.reset();
+    this->wydiosBadges.reset();
     this->badgeHQBadges.reset();
     this->potatCommands.reset();
     this->homiesBadges.reset();

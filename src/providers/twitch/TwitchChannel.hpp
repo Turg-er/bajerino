@@ -18,6 +18,7 @@
 #include "providers/twitch/TwitchBadge.hpp"
 #include "providers/twitch/TwitchCommon.hpp"
 #include "providers/twitch/TwitchEmotes.hpp"
+#include "util/CancellationToken.hpp"
 #include "util/QStringHash.hpp"
 #include "util/ThreadGuard.hpp"
 
@@ -328,6 +329,9 @@ public:
     /// The explicit per-channel mode, or nullopt when following the default.
     std::optional<TwitchChannelMode> modeOverride() const;
     void setModeOverride(std::optional<TwitchChannelMode> modeOverride);
+    void watchActivityFollows(bool watch);
+    bool acceptActivityFollow(const QString &moderator,
+                              const QString &messageID);
     void sendMessage(const QString &message) override;
     bool sendMessageViaIrc(const QString &message, int duplicateNonce = 0);
     bool sendSpamMessageViaHelix(
@@ -721,6 +725,7 @@ private:
     bool anonymousReadFallback_ = false;
     std::shared_ptr<ChannelAvatarSource> channelAvatar_;
 
+    void refreshActivityFollows();
     void refreshPubSub();
     void refreshBadges();
     void badgesLoaded();
@@ -907,6 +912,7 @@ private:
     BoolSetting individualEmoteSources_;
     std::array<QStringSetting, 3> emoteSourceOverrides_;
     std::array<std::uint64_t, 3> emoteRequestGenerations_{};
+    ScopedCancellationToken seventvEmoteRequest_;
     QString bttvLiveSourceID_;
     bool applyingEmoteSources_ = false;
 
@@ -977,6 +983,7 @@ private:
      * Or: Up until this moment we don't need to send activity.
      */
     QDateTime nextSeventvActivity_;
+    QString seventvActivityUserID_;
 
     QDateTime nextBttvActivity_;
 
@@ -1021,6 +1028,10 @@ private:
 
     pajlada::Signals::SignalHolder signalHolder_;
 
+    int activityFollowWatchers_ = 0;
+    QString activityModerator_;
+    QCache<QString, bool> recentFollows_{2048};
+    eventsub::SubscriptionHandle activityFollowHandle_;
     eventsub::SubscriptionHandle eventSubChannelModerateHandle;
     eventsub::SubscriptionHandle eventSubAutomodMessageHoldHandle;
     eventsub::SubscriptionHandle eventSubAutomodMessageUpdateHandle;

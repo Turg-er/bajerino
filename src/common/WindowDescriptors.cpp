@@ -9,6 +9,7 @@
 #include "debug/AssertInGuiThread.hpp"
 #include "providers/kick/KickChatServer.hpp"
 #include "providers/tiktok/TikTokChatServer.hpp"
+#include "providers/twitch/ActivityChannel.hpp"
 #include "providers/twitch/TwitchChannel.hpp"
 #include "providers/twitch/TwitchIrcServer.hpp"
 #include "providers/youtube/YouTubeChatServer.hpp"
@@ -195,6 +196,7 @@ SplitDescriptor SplitDescriptor::loadFromJSON(const QJsonObject &root)
 
     SplitDescriptor descriptor;
     descriptor.type_ = data.value("type").toString();
+    descriptor.activity = data["activity"].toObject();
     descriptor.server_ = data.value("server").toInt(-1);
     descriptor.twitchChannelMode_ = decodeTwitchChannelMode(data);
     descriptor.moderationMode_ = root.value("moderationMode").toBool();
@@ -287,6 +289,10 @@ QJsonObject SplitDescriptor::toJson() const
                     qmagicenum::enumNameString(this->mcIndicator));
         data.insert("activeIndex", static_cast<qint64>(this->mcIndex));
     }
+    if (!this->activity.isEmpty())
+    {
+        data.insert("activity", this->activity);
+    }
     obj.insert("data", data);
 
     obj.insert("filters", encodeFilters(this->filters_));
@@ -329,6 +335,13 @@ IndirectChannel SplitDescriptor::decodeChannel() const
             return getApp()->getTwitch()->getLiveChannel();
         case Channel::Type::TwitchAutomod:
             return getApp()->getTwitch()->getAutomodChannel();
+        case Channel::Type::TwitchActivity:
+            if (auto feed = std::dynamic_pointer_cast<activityfeed::Feed>(
+                    this->copySource.lock()))
+            {
+                return IndirectChannel(feed->duplicate());
+            }
+            return IndirectChannel(activityfeed::Feed::restore(this->activity));
         case Channel::Type::Misc:
             return getApp()->getTwitch()->getChannelOrEmpty(this->channelName_);
         case Channel::Type::Kick:
@@ -356,7 +369,10 @@ IndirectChannel SplitDescriptor::decodeChannel() const
                     modeOverrides.emplace_back(child.twitchChannelMode);
                 }
             }
-            auto ptr = std::make_shared<MultiChannel>(specs, this->mcIndicator);
+            auto original = std::dynamic_pointer_cast<MultiChannel>(
+                this->copySource.lock());
+            auto ptr = std::make_shared<MultiChannel>(specs, this->mcIndicator,
+                                                      original.get());
             const auto channels = ptr->channels();
             for (size_t i = 0; i < channels.size(); ++i)
             {
@@ -439,6 +455,16 @@ void SplitDescriptor::setChannel(const IndirectChannel &chan)
         case Channel::Type::TwitchMentions:
         case Channel::Type::TwitchLive:
         case Channel::Type::TwitchAutomod:
+            break;
+
+        case Channel::Type::TwitchActivity: {
+            if (auto feed =
+                    std::dynamic_pointer_cast<activityfeed::Feed>(chan.get()))
+            {
+                this->activity = feed->config().toJson();
+            }
+        }
+        break;
 
         // FIXME: Remove these (#5703)
         case Channel::Type::None:

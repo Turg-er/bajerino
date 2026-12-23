@@ -21,6 +21,7 @@
 #include "providers/moltorino/MoltorinoAuth.hpp"
 #include "providers/moltorino/MoltorinoFeatureFlags.hpp"
 #include "providers/translation/Translator.hpp"
+#include "providers/twitch/ActivityChannel.hpp"
 #include "providers/twitch/api/Helix.hpp"
 #include "providers/twitch/api/TwitchGql.hpp"
 #include "providers/twitch/ModerationActionLogs.hpp"
@@ -145,17 +146,20 @@ bool splitContainsChannel(const Split *split, const ChannelPtr &channel)
         return false;
     }
 
+    auto matches = [&](const ChannelPtr &displayed) {
+        auto *feed = dynamic_cast<activityfeed::Feed *>(displayed.get());
+        return displayed == channel ||
+               (feed && feed->sources().contains(channel));
+    };
     const auto displayed = split->getChannel();
-    if (displayed == channel)
+    if (auto *multi = dynamic_cast<MultiChannel *>(displayed.get()))
     {
-        return true;
+        return displayed == channel ||
+               std::ranges::any_of(multi->channels(), [&](const auto &child) {
+                   return matches(child.channel);
+               });
     }
-    const auto *multi = dynamic_cast<const MultiChannel *>(displayed.get());
-    return multi != nullptr &&
-           std::ranges::any_of(multi->channels(),
-                               [&channel](const auto &child) {
-                                   return child.channel == channel;
-                               });
+    return matches(displayed);
 }
 
 bool hiddenCommandTargetsCurrentAccount(HiddenUserPlatform platform,
@@ -878,7 +882,7 @@ QString logs(const CommandContext &ctx)
         return "";
     }
 
-    QUrl url(u"https://tv.supa.sh/logs"_s);
+    QUrl url(u"https://lurkology.com/logs"_s);
     QUrlQuery query;
     query.addQueryItem(u"c"_s, channelName);
     query.addQueryItem(u"u"_s, userName);
@@ -2215,29 +2219,27 @@ QString openUsercard(const CommandContext &ctx)
     {
         currentSplit = nullptr;
         // not possible to use current split, try searching for one
-        const auto &notebook =
-            getApp()->getWindows()->getMainWindow().getNotebook();
-        auto count = notebook.getPageCount();
-        for (int i = 0; i < count; i++)
+        for (auto *window : getApp()->getWindows()->windows())
         {
-            auto *page = notebook.getPageAt(i);
-            auto *container = dynamic_cast<SplitContainer *>(page);
-            assert(container != nullptr);
-            for (auto *split : container->getSplits())
-            {
-                if (splitContainsChannel(split, channel))
+            window->getNotebook().forEachSplit([&](Split *split) {
+                if (!currentSplit && splitContainsChannel(split, channel))
                 {
                     currentSplit = split;
-                    break;
                 }
+            });
+            if (currentSplit)
+            {
+                break;
             }
         }
+    }
 
-        // This would have crashed either way.
-        assert(currentSplit != nullptr &&
-               "something went HORRIBLY wrong with the /usercard "
-               "command. It couldn't find a split for a channel which "
-               "should be open.");
+    if (!currentSplit)
+    {
+        ctx.channel->addSystemMessage(
+            "A usercard can only be displayed for a channel that is "
+            "currently opened in Bajerino.");
+        return "";
     }
 
     auto *userPopup =

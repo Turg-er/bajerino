@@ -94,6 +94,17 @@ HighlightController::HighlightController(Settings &settings,
             this->rebuildChecks(settings);
         });
 
+    settings.blockDomainHighlights.connect(
+        [this, &settings] {
+            this->rebuildChecks(settings);
+        },
+        this->signalHolder_, false);
+    settings.yourDomain.connect(
+        [this, &settings] {
+            this->rebuildChecks(settings);
+        },
+        this->signalHolder_, false);
+
     this->signalHolder_.managedConnect(accounts->youtube.currentChanged,
                                        [this, &settings] {
                                            this->rebuildChecks(settings);

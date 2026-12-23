@@ -138,6 +138,10 @@ private:
 
     std::vector<std::weak_ptr<lib::Session>> connections;
 
+    /// Returns the client to use for `request` or null to use the global one.
+    [[nodiscard]] std::shared_ptr<IHelix> helixFor(
+        const SubscriptionRequest &request);
+
     [[nodiscard]] std::optional<std::shared_ptr<lib::Session>>
         getViableConnection(const QString &ownerTwitchUserID,
                             uint32_t &openButNotReadyConnections);
@@ -164,6 +168,8 @@ private:
             Unsubscribing,
         } state = State::Unsubscribed;
 
+        /// Client used for this subscription if it's not the global one
+        std::shared_ptr<IHelix> helix;
         QString revocationStatus;
         bool moderatorRecoveryAttempted = false;
         int32_t refCount = 0;

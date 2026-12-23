@@ -619,6 +619,8 @@ private:
     bool revealReplyNavigationTarget_ = false;
     size_t replyNavigationRevealGeneration_ = 0;
     bool scrollingToReplyNavigationTarget_ = false;
+    QTimer connectionMessageTimer_;
+    void scheduleConnectionMessageHiding();
 
     // We're only interested in the pointer, not the contents
     MessageLayout *highlightedMessage_ = nullptr;

@@ -56,6 +56,8 @@ public:
         TwitchLive,
         /// TwitchAutomod
         TwitchAutomod,
+        /// TwitchActivity
+        TwitchActivity,
         /// TwitchEnd
         TwitchEnd,
         Kick,
@@ -120,6 +122,7 @@ public:
 
     void addSystemMessage(const QString &contents);
     void addSystemMessage(const QString &contents, const QString &timeoutUser);
+    void addSystemMessage(const QString &contents, MessageFlags extraFlags);
 
     /// Inserts the given messages in order by Message::timestamp.
     void fillInMissingMessages(const std::vector<MessagePtr> &messages);
@@ -241,6 +244,8 @@ constexpr std::optional<std::string_view> qmagicenumSerializedName(
             return "twitch";
         case Type::TwitchAutomod:
             return "automod";
+        case Type::TwitchActivity:
+            return "activity";
         case Type::TwitchMentions:
             return "mentions";
         case Type::TwitchWatching:

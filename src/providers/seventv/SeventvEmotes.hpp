@@ -7,6 +7,7 @@
 #include "common/Aliases.hpp"
 #include "common/Atomic.hpp"
 #include "common/FlagsEnum.hpp"
+#include "util/CancellationToken.hpp"
 
 #include <pajlada/signals/scoped-connection.hpp>
 #include <QJsonArray>
@@ -106,6 +107,7 @@ public:
     };
 
     SeventvEmotes();
+    ~SeventvEmotes();
 
     std::shared_ptr<const EmoteMap> globalEmotes() const;
     std::optional<EmotePtr> globalEmote(EmoteNameView name) const;
@@ -114,11 +116,11 @@ public:
     static void loadChannelEmotes(
         const std::weak_ptr<Channel> &channel, const QString &channelId,
         std::function<void(EmoteMap &&, ChannelInfo)> callback,
-        bool manualRefresh, bool cacheHit);
+        bool manualRefresh, bool cacheHit, CancellationToken token);
     static void loadKickChannelEmotes(
         const std::weak_ptr<KickChannel> &channel, uint64_t userID,
         std::function<void(EmoteMap &&, ChannelInfo)> callback,
-        bool manualRefresh, bool cacheHit);
+        bool manualRefresh, bool cacheHit, CancellationToken token);
 
     /**
      * Adds an emote to the `map` if it's valid.
@@ -171,6 +173,7 @@ public:
                                    bool useStatic);
 
 private:
+    ScopedCancellationToken globalRequest_;
     Atomic<std::shared_ptr<const EmoteMap>> global_;
 
     std::vector<std::unique_ptr<pajlada::Signals::ScopedConnection>>

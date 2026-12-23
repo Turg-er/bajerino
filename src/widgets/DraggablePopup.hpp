@@ -36,7 +36,7 @@ protected:
                       ResizeMode resizeMode = ResizeMode::Setting);
     bool hasCustomSize() const;
     QSize preferredSize(QSize fallback) const;
-    void applyPopupSize(QSize suggestedSize);
+    void applyPopupSize(QSize suggestedSize, QSize minimumSize = {});
     void resizeEvent(QResizeEvent *event) override;
     void showEvent(QShowEvent *event) override;
     void scaleChangedEvent(float scale) override;
@@ -65,6 +65,8 @@ protected:
     bool ensurePinned();
 
 private:
+    void reapplyPopupSize();
+    void resizePopup(QSize suggestedSize, QSize minimumSize);
     bool resizeEnabled() const;
     void savePopupSize();
     void positionSizeGrip();
@@ -102,6 +104,7 @@ private:
     bool isPinned_ = false;
     QSize defaultSize_;
     QSize suggestedSize_;
+    QSize minimumSize_;
     bool rememberSize_ = true;
     ResizeMode resizeMode_ = ResizeMode::Setting;
     pajlada::Signals::SignalHolder resizeConnections_;

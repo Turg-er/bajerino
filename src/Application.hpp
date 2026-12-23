@@ -15,6 +15,7 @@ class HiddenUserController;
 class FfzApBadges;
 class BluzyrinoBadges;
 class JilChatBadges;
+class WydiosBadges;
 class BadgeHQBadges;
 class PotatCommands;
 class YouTubeChatServer;
@@ -64,6 +65,7 @@ class BttvBadges;
 class SeventvBadges;
 class SeventvPersonalEmotes;
 class ImageUploader;
+class UrlShortener;
 class SeventvAPI;
 class CrashHandler;
 class BttvEmotes;
@@ -107,6 +109,7 @@ public:
     virtual FfzApBadges *getFfzApBadges() = 0;
     virtual BluzyrinoBadges *getBluzyrinoBadges() = 0;
     virtual JilChatBadges *getJilChatBadges() = 0;
+    virtual WydiosBadges *getWydiosBadges() = 0;
     virtual BadgeHQBadges *getBadgeHQBadges() = 0;
     virtual PotatCommands *getPotatCommands() = 0;
     virtual YouTubeChatServer *getYouTubeChatServer() = 0;
@@ -146,6 +149,7 @@ public:
     virtual SeventvPaints *getSeventvPaints() = 0;
     virtual TwitchBadges *getTwitchBadges() = 0;
     virtual ImageUploader *getImageUploader() = 0;
+    virtual UrlShortener *getUrlShortener() = 0;
     virtual SeventvAPI *getSeventvAPI() = 0;
 #ifdef CHATTERINO_HAVE_PLUGINS
     virtual PluginController *getPlugins() = 0;
@@ -210,6 +214,7 @@ private:
     std::unique_ptr<WindowManager> windows;
     std::unique_ptr<Toasts> toasts;
     std::unique_ptr<ImageUploader> imageUploader;
+    std::unique_ptr<UrlShortener> urlShortener;
     std::unique_ptr<SeventvAPI> seventvAPI;
     std::unique_ptr<CrashHandler> crashHandler;
     std::unique_ptr<CommandController> commands;
@@ -225,6 +230,7 @@ private:
     std::unique_ptr<FfzApBadges> ffzApBadges;
     std::unique_ptr<BluzyrinoBadges> bluzyrinoBadges;
     std::unique_ptr<JilChatBadges> jilChatBadges;
+    std::unique_ptr<WydiosBadges> wydiosBadges;
     std::unique_ptr<BadgeHQBadges> badgeHQBadges;
     std::unique_ptr<PotatCommands> potatCommands;
     std::unique_ptr<BttvBadges> bttvBadges;
@@ -277,6 +283,7 @@ public:
     FfzApBadges *getFfzApBadges() override;
     BluzyrinoBadges *getBluzyrinoBadges() override;
     JilChatBadges *getJilChatBadges() override;
+    WydiosBadges *getWydiosBadges() override;
     BadgeHQBadges *getBadgeHQBadges() override;
     PotatCommands *getPotatCommands() override;
     YouTubeChatServer *getYouTubeChatServer() override;
@@ -309,6 +316,7 @@ public:
     TwitchBadges *getTwitchBadges() override;
     IChatterinoBadges *getChatterinoBadges() override;
     ImageUploader *getImageUploader() override;
+    UrlShortener *getUrlShortener() override;
     SeventvAPI *getSeventvAPI() override;
 #ifdef CHATTERINO_HAVE_PLUGINS
     PluginController *getPlugins() override;

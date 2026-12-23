@@ -3,6 +3,7 @@
 #include "providers/seventv/paints/Paint.hpp"
 
 #include <pajlada/signals/signal.hpp>
+#include <QCache>
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QObject>
@@ -12,6 +13,7 @@
 #include <chrono>
 #include <cstdint>
 #include <deque>
+#include <optional>
 #include <shared_mutex>
 #include <span>
 #include <unordered_map>
@@ -52,8 +54,10 @@ public:
         paintLoadStatusChanged;
 
     void addPaint(const QJsonObject &paintJson, bool updateExisting = true);
+    std::uint64_t beginTwitchAssignmentLookup(const QString &userName);
     void assignPaintToUsers(const QString &paintID,
-                            std::span<const seventv::eventapi::User> users);
+                            std::span<const seventv::eventapi::User> users,
+                            std::optional<std::uint64_t> lookup = {});
     void clearPaintFromUsers(const QString &paintID,
                              std::span<const seventv::eventapi::User> users);
 
@@ -98,7 +102,8 @@ private:
     void finishPaintBatchRequest(std::uint64_t requestID,
                                  bool paintsChanged = false);
     void handlePaintRequestWatchdog(std::uint64_t requestID);
-    void schedulePaintRetry(const QStringList &paintIDs);
+    void schedulePaintRetry(const QStringList &paintIDs,
+                            bool assignedOnly = false);
     bool finishPaintLoad(const PaintBatchItem &paint, std::uint64_t requestID,
                          SeventvPaintLoadStatus status);
     void notifyPaintChanged(std::vector<std::pair<QString, bool>> users,
@@ -109,6 +114,8 @@ private:
     std::unordered_map<QString, QString> kickPaintMap_;
 
     std::unordered_map<QString, QString> twitchPaintMap_;
+    QCache<QString, std::uint64_t> twitchAssignmentLookups_{2048};
+    std::uint64_t nextAssignmentLookup_ = 0;
 
     std::unordered_map<QString, std::shared_ptr<Paint>> knownPaints_;
 
