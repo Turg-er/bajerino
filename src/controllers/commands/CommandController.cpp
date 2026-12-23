@@ -790,6 +790,8 @@ CommandController::CommandController(const Paths &paths)
         });
 }
 
+CommandController::~CommandController() = default;
+
 void CommandController::save()
 {
     this->sm_->save();
@@ -858,6 +860,7 @@ QString CommandController::execCommand(const QString &textNoEmoji,
                     .kickChannel = dynamic_cast<KickChannel *>(channel.get()),
                     .youtubeChannel =
                         dynamic_cast<YouTubeChannel *>(channel.get()),
+                    .executor = getApp()->getAccounts()->twitch.getCurrent(),
                 };
                 return (*command)(ctx);
             }
@@ -977,11 +980,10 @@ QString CommandController::execCustomCommand(
     QString result;
 
     static QRegularExpression parseCommand(
-        R"((^|[^{])({{)*{((\d+\+?|[a-zA-Z_.-][a-zA-Z0-9_.-]*)(?:;(.+?))?)})");
+        R"((?:^|[^{])(?:{{)*{(\d+\+?|([a-zA-Z_.-][a-zA-Z0-9_.-]*))(;(.+?))?})");
 
-    int lastCaptureEnd = 0;
-
-    int matchOffset = 0;
+    qsizetype lastCaptureEnd = 0;
+    qsizetype matchOffset = 0;
 
     while (true)
     {
@@ -999,17 +1001,16 @@ QString CommandController::execCustomCommand(
         lastCaptureEnd = match.capturedEnd();
         matchOffset = lastCaptureEnd - 1;
 
-        QString wordIndexMatch = match.captured(4);
-        const auto altText = match.captured(5);  // alt text or empty string
+        auto placeholderName = match.captured(1);
+        auto altText = match.captured(4);  // alt text or empty string
 
-        bool plus = wordIndexMatch.at(wordIndexMatch.size() - 1) == '+';
-        wordIndexMatch = wordIndexMatch.replace("+", "");
+        bool plus = placeholderName.at(placeholderName.size() - 1) == '+';
 
         bool ok;
-        int wordIndex = wordIndexMatch.replace("=", "").toInt(&ok);
+        int wordIndex = placeholderName.replace("+", "").toInt(&ok);
         if (!ok || wordIndex <= 0)
         {
-            auto varName = match.captured(4);
+            auto varName = match.captured(2);
 
             auto var = context.find(varName);
 
@@ -1029,7 +1030,7 @@ QString CommandController::execCustomCommand(
             }
 
             // Fall back to replacing it with the actual matched string
-            result += "{" + match.captured(3) + "}";
+            result += "{" + match.captured(1) + match.captured(3) + "}";
             continue;
         }
 

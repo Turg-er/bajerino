@@ -130,7 +130,7 @@ std::shared_ptr<Message> Message::clone() const
     cloned->timeoutUser = this->timeoutUser;
     cloned->channelName = this->channelName;
     cloned->usernameColor = this->usernameColor;
-    cloned->serverReceivedTime = this->serverReceivedTime;
+    cloned->timestamp = this->timestamp;
     cloned->twitchBadges = this->twitchBadges;
     if (this->sharedChatSourceBadges)
     {
@@ -178,8 +178,7 @@ QJsonObject Message::toJson() const
         {"channelName"_L1, this->channelName},
         {"usernameColor"_L1, this->usernameColor.name(QColor::HexArgb)},
         {"count"_L1, static_cast<qint64>(this->count)},
-        {"serverReceivedTime"_L1,
-         this->serverReceivedTime.toString(Qt::ISODate)},
+        {"timestamp"_L1, this->timestamp.toString(Qt::ISODate)},
         {"frozen"_L1, this->frozen},
     };
 
@@ -288,6 +287,13 @@ bool Message::isHiddenByClientNonce() const
            !getSettings()->extendedClientNonceParsing;
 }
 
+bool Message::isSourceOnlyBadge(const TwitchBadge &badge) const
+{
+    return this->sharedChatSourceBadges &&
+           std::ranges::find(*this->sharedChatSourceBadges, badge) !=
+               this->sharedChatSourceBadges->end();
+}
+
 bool Message::usesTwitchGigantifyPresentation() const
 {
     return this->flags.has(MessageFlag::GigantifiedEmote) &&
@@ -369,8 +375,7 @@ Message::ReplyStatus Message::isReplyable() const
                             MessageFlag::Timeout, MessageFlag::Whisper,
                             MessageFlag::ModerationAction,
                             MessageFlag::InvalidReplyTarget}) ||
-        this->serverReceivedTime.secsTo(QDateTime::currentDateTime()) >
-            oneDayInSeconds)
+        this->timestamp.secsTo(QDateTime::currentDateTime()) > oneDayInSeconds)
     {
         messageReplyable = false;
     }

@@ -384,7 +384,7 @@ void Connection::onChannelModerate(
                     const auto key =
                         roleEventKey(payload.event, action.userLogin);
                     runInGuiThread([channelPtr, msg, key] {
-                        QTimer::singleShot(1500, [channelPtr, msg, key] {
+                        auto deliver = [channelPtr, msg, key] {
                             if (hasRecentRoleMod(key))
                             {
                                 return;
@@ -399,7 +399,16 @@ void Connection::onChannelModerate(
 
                             delayedChannel->addMessage(
                                 msg, MessageContext::Original);
-                        });
+                        };
+
+                        if (getApp()->isTest())
+                        {
+                            deliver();
+                            return;
+                        }
+                        // Promoting a VIP to a moderator removes the VIP role
+                        // first. Wait to avoid showing both messages.
+                        QTimer::singleShot(1500, std::move(deliver));
                     });
                 }
                 else

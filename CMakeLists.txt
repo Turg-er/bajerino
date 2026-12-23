@@ -24,6 +24,7 @@ endif()
 option(BUILD_APP "Build Bajerino" ON)
 option(BUILD_TESTS "Build the tests for Bajerino" OFF)
 option(BUILD_BENCHMARKS "Build the benchmarks for Bajerino" OFF)
+option(BUILD_EMBED "Build the chatterino-embed plugin" OFF)
 option(USE_SYSTEM_PAJLADA_SETTINGS "Use system pajlada settings library" OFF)
 option(USE_SYSTEM_LIBCOMMUNI "Use system communi library" OFF)
 option(USE_SYSTEM_MINIAUDIO "Build Bajerino with your system miniaudio" OFF)
@@ -48,6 +49,9 @@ option(CHATTERINO_NIGHTLY_BUILD "Specifies whether this is a nightly build." OFF
 option(CHATTERINO_SANITIZER_SUPPORT "Attempt to enable Sanitizer support on the test and app targets. Actual sanitizers can then be enabled with the SANITIZE_* options." OFF)
 mark_as_advanced(CHATTERINO_SANITIZER_SUPPORT)
 add_feature_info("Bajerino code sanitizer support" CHATTERINO_SANITIZER_SUPPORT "")
+
+option(FORCE_LUA_DEFINITIONS_GENERATION "Make sure docs/plugins-meta.lua is generated at build time" OFF)
+option(SKIP_LUA_DEFINITIONS_GENERATION "Skip docs/plugin-meta.lua generation" OFF)
 
 option(CHATTERINO_UPDATER "Enable update checks" OFF)
 mark_as_advanced(CHATTERINO_UPDATER)
@@ -76,6 +80,13 @@ mark_as_advanced(
 
 
 set(USE_ALTERNATE_LINKER "" CACHE STRING "Use alternate linker. Leave empty for system default. CMake 3.29 users can use CMAKE_LINKER_TYPE instead.")
+
+if(BUILD_EMBED)
+    # chatterino-embed is a shared library that needs all its sources to be
+    # compiled with -fPIC. Because many of our libraries will be statically 
+    # linked, this enables PIC globally.
+    set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+endif()
 
 if(CHATTERINO_SANITIZER_SUPPORT)
     list(APPEND CMAKE_MODULE_PATH
@@ -419,5 +430,9 @@ endif()
 if(BUILD_BENCHMARKS)
     add_subdirectory(benchmarks)
 endif()
+
+if (BUILD_EMBED)
+    add_subdirectory(tools/chatterino-embed)
+endif ()
 
 feature_summary(WHAT ALL)

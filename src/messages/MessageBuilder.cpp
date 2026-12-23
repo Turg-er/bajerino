@@ -83,6 +83,7 @@
 #include <algorithm>
 #include <array>
 #include <chrono>
+#include <iterator>
 #include <unordered_set>
 
 using namespace chatterino::literals;
@@ -321,9 +322,10 @@ void appendRepeatedMessageCounter(MessageBuilder &builder, Channel *channel,
 
 /// MessageFlag::Subscription message types
 const QSet<QString> SUB_MESSAGE_TYPES{
-    "sub",      //
-    "subgift",  //
-    "resub",    // resub messages
+    "sub",             //
+    "subgift",         //
+    "resub",           // resub messages
+    "submysterygift",  //
 };
 
 QString formatUpdatedEmoteList(const QString &platform,
@@ -571,9 +573,40 @@ void appendBadges(MessageBuilder *builder,
         badgeElement->setTooltip(tooltip);
         badgeElement->setTwitchBadge(badge.key_, badge.value_);
     }
+}
 
-    builder->message().twitchBadges = badges;
-    builder->message().twitchBadgeInfos = std::move(badgeInfos);
+/// Parses the moderator and VIP badges the author has in the source channel
+/// of a shared chat message.
+std::vector<TwitchBadge> parseSharedChatBadges(Communi::TagsRef tags)
+{
+    auto badges = parseBadgeTag(tags, "source-badges");
+    std::erase_if(badges, [](const auto &badge) {
+        return badge.key_ != "moderator" && badge.key_ != "vip" &&
+               badge.key_ != "lead_moderator";
+    });
+    return badges;
+}
+
+/// Parses the badges of the author. For shared messages, this includes the
+/// moderator and VIP badges from the source channel.
+std::vector<TwitchBadge> parseAuthorBadges(Communi::TagsRef tags,
+                                           MessageFlags flags)
+{
+    auto badges = parseBadgeTag(tags);
+    if (!flags.has(MessageFlag::SharedMessage))
+    {
+        return badges;
+    }
+
+    auto authorBadges = parseSharedChatBadges(tags);
+    for (auto &badge : badges)
+    {
+        if (std::ranges::find(authorBadges, badge) == authorBadges.end())
+        {
+            authorBadges.push_back(std::move(badge));
+        }
+    }
+    return authorBadges;
 }
 
 std::vector<TwitchBadge> appendSharedChatBadges(
@@ -583,12 +616,6 @@ std::vector<TwitchBadge> appendSharedChatBadges(
     auto appendedBadges = std::vector<TwitchBadge>{};
     for (const auto &badge : sharedBadges)
     {
-        if (badge.key_ != "moderator" && badge.key_ != "vip" &&
-            badge.key_ != "lead_moderator")
-        {
-            continue;
-        }
-
         auto badgeEmote = getTwitchBadge(badge, twitchChannel);
         if (!badgeEmote)
         {
@@ -775,8 +802,7 @@ struct TokenizedGif {
     QString id;
     QStringView originalText;
 };
-struct TokenizedBreak {
-};
+struct TokenizedBreak {};
 struct TokenizedEmoji {
     EmotePtr emote;
 };
@@ -1172,7 +1198,7 @@ MessageBuilder::MessageBuilder(TimeoutMessageTag, const QString &timeoutUser,
 
     this->message().messageText = messageText;
     this->message().searchText = messageText;
-    this->message().serverReceivedTime = time;
+    this->message().timestamp = time;
 }
 
 MessageBuilder::MessageBuilder(TimeoutMessageTag, const QString &username,
@@ -1222,7 +1248,7 @@ MessageBuilder::MessageBuilder(TimeoutMessageTag, const QString &username,
     this->emplaceSystemTextAndUpdate(text, fullText);
     this->message().messageText = fullText;
     this->message().searchText = fullText;
-    this->message().serverReceivedTime = time;
+    this->message().timestamp = time;
 }
 
 MessageBuilder::MessageBuilder(LiveUpdatesAddEmoteMessageTag /*unused*/,
@@ -1257,7 +1283,7 @@ MessageBuilder::MessageBuilder(LiveUpdatesAddEmoteMessageTag /*unused*/,
     this->message().loginName = actor;
     this->message().messageText = finalText;
     this->message().searchText = finalText;
-    this->message().serverReceivedTime = time;
+    this->message().timestamp = time;
 
     this->message().flags.set(MessageFlag::System);
     this->message().flags.set(MessageFlag::LiveUpdatesAdd);
@@ -1296,7 +1322,7 @@ MessageBuilder::MessageBuilder(LiveUpdatesRemoveEmoteMessageTag /*unused*/,
     this->message().loginName = actor;
     this->message().messageText = finalText;
     this->message().searchText = finalText;
-    this->message().serverReceivedTime = time;
+    this->message().timestamp = time;
 
     this->message().flags.set(MessageFlag::System);
     this->message().flags.set(MessageFlag::LiveUpdatesRemove);
@@ -1672,6 +1698,7 @@ std::pair<MessagePtr, HighlightAlert>
         Channel *channel)
 {
     MessageBuilder builder;
+    builder->channelName = channel->getName();
 
     builder.appendChannelPointRewardMessage(reward, isMod, isBroadcaster);
 
@@ -1679,7 +1706,7 @@ std::pair<MessagePtr, HighlightAlert>
     Communi::TagsRef tags(tagsMap);
     auto highlights = builder.parseHighlights(tags, "", {}, channel);
 
-    return {builder.release(), HighlightAlert{}};
+    return {builder.release(), highlights};
 }
 
 MessagePtr MessageBuilder::makeLiveMessage(const HelixMinimalUser &channel,
@@ -1973,7 +2000,7 @@ MessagePtrMut MessageBuilder::makeClearChatMessage(const QDateTime &now,
     builder.emplace<TimestampElement>(now.time());
     builder->channelName = channelName;
     builder->count = count;
-    builder->serverReceivedTime = now;
+    builder->timestamp = now;
     builder.message().flags.set(
         MessageFlag::System, MessageFlag::DoNotTriggerNotification,
         MessageFlag::ClearChat, MessageFlag::ModerationAction);
@@ -2133,7 +2160,7 @@ std::pair<MessagePtrMut, HighlightAlert> MessageBuilder::makeIrcMessage(
 
     MessageBuilder builder;
     // calculate timestamp
-    builder->serverReceivedTime = calculateMessageTime(ircMessage);
+    builder->timestamp = calculateMessageTime(ircMessage);
 
     builder.parseUsernameColor(tags, userID);
     builder->userID = userID;
@@ -2218,7 +2245,7 @@ std::pair<MessagePtrMut, HighlightAlert> MessageBuilder::makeIrcMessage(
         builder.parseThread(content, tags, channel, thread, parent);
 
         // add timestamp
-        builder.emplace<TimestampElement>(builder->serverReceivedTime.time());
+        builder.emplace<TimestampElement>(builder->timestamp.time());
 
         const auto badges = tags.getOrEmpty("badges");
         const bool senderIsModerator =
@@ -2961,8 +2988,7 @@ void MessageBuilder::parseMessageTags(Communi::TagsRef tags,
                         };
 
                     this->emplace<TimestampElement>(
-                            this->message().serverReceivedTime.time(),
-                            timestampFlags)
+                            this->message().timestamp.time(), timestampFlags)
                         ->exhaustiveFlags = true;
 
                     auto displayName = tags.getOrEmpty("display-name");
@@ -3008,7 +3034,7 @@ void MessageBuilder::parseMessageTags(Communi::TagsRef tags,
             }
 
             this->emplace<TimestampElement>(
-                    this->message().serverReceivedTime.time(),
+                    this->message().timestamp.time(),
                     MessageElementFlags{
                         MessageElementFlag::HeaderTimestamp,
                         MessageElementFlag::AnnouncementHeader,
@@ -3055,8 +3081,8 @@ void MessageBuilder::parseMessageTags(Communi::TagsRef tags,
                             MessageElementFlag::Mention,
                         };
 
-            this->emplace<TimestampElement>(
-                    this->message().serverReceivedTime.time(), timestampFlags)
+            this->emplace<TimestampElement>(this->message().timestamp.time(),
+                                            timestampFlags)
                 ->exhaustiveFlags = true;
 
             const auto messageText =
@@ -3320,7 +3346,7 @@ HighlightAlert MessageBuilder::parseHighlights(Communi::TagsRef tags,
     }
 
     auto currentUser = getApp()->getAccounts()->twitch.getCurrent();
-    auto badges = parseBadgeTag(tags);
+    auto badges = parseAuthorBadges(tags, this->message().flags);
     auto [highlighted, highlightResult] = getApp()->getHighlights()->check({
         .args = args,
         .twitchBadges = badges,
@@ -3736,19 +3762,18 @@ void MessageBuilder::appendTwitchBadges(Communi::TagsRef tags,
             makeSharedChatBadge(sourceName, sourceProfilePicture, sourceLogin),
             MessageElementFlag::BadgeSharedChannel);
 
-        const auto sourceBadges = parseBadgeTag(tags, "source-badges");
-        auto sourceAuthorityBadges = std::vector<TwitchBadge>{};
-        std::ranges::copy_if(
-            sourceBadges, std::back_inserter(sourceAuthorityBadges),
-            [](const auto &badge) {
-                return badge.key_ == u"moderator" || badge.key_ == u"vip" ||
-                       badge.key_ == u"lead_moderator";
-            });
-        if (!sourceAuthorityBadges.empty())
+        const auto sourceBadges = parseSharedChatBadges(tags);
+        auto sourceOnlyBadges = std::vector<TwitchBadge>{};
+        std::ranges::copy_if(sourceBadges, std::back_inserter(sourceOnlyBadges),
+                             [&badges](const auto &badge) {
+                                 return std::ranges::find(badges, badge) ==
+                                        badges.end();
+                             });
+        if (!sourceOnlyBadges.empty())
         {
             this->message().sharedChatSourceBadges =
                 std::make_unique<const std::vector<TwitchBadge>>(
-                    std::move(sourceAuthorityBadges));
+                    std::move(sourceOnlyBadges));
         }
         const auto appendedBadges = appendSharedChatBadges(
             this, sourceBadges, sourceName, twitchChannel);
@@ -3767,6 +3792,10 @@ void MessageBuilder::appendTwitchBadges(Communi::TagsRef tags,
 
     auto badgeInfos = parseBadgeInfoTag(tags);
     appendBadges(this, badges, badgeInfos, twitchChannel);
+
+    this->message().twitchBadges =
+        parseAuthorBadges(tags, this->message().flags);
+    this->message().twitchBadgeInfos = std::move(badgeInfos);
 }
 
 void MessageBuilder::appendTomasBadge(const QString &userID)

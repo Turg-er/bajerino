@@ -5,7 +5,7 @@
 #pragma once
 
 #include "providers/twitch/TwitchChannel.hpp"
-#include "widgets/BaseWidget.hpp"
+#include "widgets/splits/SplitBanner.hpp"
 
 #include <pajlada/signals/signalholder.hpp>
 #include <QDateTime>
@@ -28,7 +28,7 @@ class ChannelView;
  * Banner shown between the split header and the chat view that
  * displays the channel's currently pinned message.
  */
-class PinnedMessageWidget final : public BaseWidget
+class PinnedMessageWidget final : public SplitBanner
 {
     Q_OBJECT
 
@@ -57,11 +57,11 @@ protected:
     void hideEvent(QHideEvent *event) override;
     void resizeEvent(QResizeEvent *event) override;
     void scaleChangedEvent(float newScale) override;
-    void mousePressEvent(QMouseEvent *event) override;
+    void paintEvent(QPaintEvent *event) override;
 
 private:
-    void paintEvent(QPaintEvent *event) override;
     void refresh();
+    void updateFooter();
     /// Builds the moderator menu shown when clicking the menu button.
     std::unique_ptr<QMenu> buildModMenu();
     void tickProgress();
@@ -89,8 +89,6 @@ private:
     QString pinnedByText_;
 
     // Header row
-    QLabel *pinnedByLabel_ = nullptr;
-    QLabel *countdownLabel_ = nullptr;
     /// Mod Menu.
     DrawnButton *menuButton_ = nullptr;
 
@@ -99,6 +97,7 @@ private:
     QLabel *messageLabel_ = nullptr;
     QLabel *encryptionIcon_ = nullptr;
     QLabel *footerLabel_ = nullptr;
+    pajlada::Signals::SignalHolder settingsHolder_;
 
     QTimer *progressTimer_ = nullptr;
     QTimer *autoHideTimer_ = nullptr;

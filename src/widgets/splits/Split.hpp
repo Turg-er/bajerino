@@ -35,6 +35,8 @@ class PredictionBanner;
 class SplitInput;
 class SplitContainer;
 class SplitOverlay;
+class KickChannel;
+class KickPredictionWidget;
 class SelectChannelDialog;
 class OverlayWindow;
 class TwitchChannel;
@@ -71,6 +73,8 @@ public:
     void togglePinnedBanner();
     SplitDescriptor buildDescriptor() const;
     bool hasVisibleBanner() const;
+    [[nodiscard]] KickPredictionWidget *getKickPredictionBanner() const;
+    void toggleKickPredictionBanner();
 
     IndirectChannel getIndirectChannel() const;
     ChannelPtr getChannel() const;
@@ -190,6 +194,8 @@ private:
     PinnedMessageWidget *ensurePinnedBanner();
     PredictionBanner *ensurePredictionBanner();
     PollBanner *ensurePollBanner();
+    KickPredictionWidget *ensureKickPredictionBanner();
+    void setKickPredictionChannel(KickChannel *channel);
     void cycleBannerSelection();
     void handleBannerDismissed();
     void updateBannerVisibility();
@@ -224,6 +230,7 @@ private:
     PinnedMessageWidget *pinnedBanner_{};
     PredictionBanner *predictionBanner_{};
     PollBanner *pollBanner_{};
+    KickPredictionWidget *kickPredictionBanner_{};
     ChannelView *const view_;
     AutoModReviewBar *autoModReviewBar_{};
     QString autoModChannelFilter_;

@@ -192,6 +192,14 @@ void Channel::addSystemMessage(const QString &contents)
     this->addMessage(builder.release(), MessageContext::Original);
 }
 
+void Channel::addSystemMessage(const QString &contents,
+                               const QString &timeoutUser)
+{
+    MessageBuilder builder(systemMessage, contents);
+    builder->timeoutUser = timeoutUser;
+    this->addMessage(builder.release(), MessageContext::Original);
+}
+
 void Channel::addOrReplaceTimeout(MessagePtr message, const QDateTime &now)
 {
     addOrReplaceChannelTimeout(
@@ -316,8 +324,7 @@ void Channel::fillInMissingMessages(const std::vector<MessagePtr> &messages)
             if (!current->flags.has(MessageFlag::System))
             {
                 while (nextMissing != missing.end() &&
-                       (*nextMissing)->serverReceivedTime <
-                           current->serverReceivedTime)
+                       (*nextMissing)->timestamp < current->timestamp)
                 {
                     merged.push_back(*nextMissing++);
                 }
@@ -492,7 +499,7 @@ void Channel::mergeFrom(const std::span<std::span<const MessagePtr>> sources)
             auto src = sources[i];
             if (!src.empty())
             {
-                QDateTime cur = src.back()->serverReceivedTime;
+                QDateTime cur = src.back()->timestamp;
                 if (!dt.isValid() || cur > dt)
                 {
                     max = src.back();

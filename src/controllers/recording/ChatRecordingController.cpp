@@ -270,7 +270,7 @@ struct ChatRecordingController::Impl {
         }
         if (pane)
         {
-            message->serverReceivedTime = QDateTime::currentDateTimeUtc();
+            message->timestamp = QDateTime::currentDateTimeUtc();
             message->flags.set(MessageFlag::DoNotLog);
             pane->getChannelView().addRecordingNotice(message);
         }

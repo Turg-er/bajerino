@@ -27,7 +27,7 @@
 namespace chatterino {
 
 class Button;
-class PixmapButton;
+class SvgButton;
 class Window;
 class DrawnButton;
 class NotebookTab;
@@ -176,7 +176,10 @@ public:
 
 protected:
     bool getShowTabs() const;
-    void setShowTabs(bool value);
+    virtual void setShowTabs(bool value);
+
+    bool getShowLine() const;
+    void setShowLine(bool value);
 
     void setGrowWrappedNotebookLines(bool value);
 
@@ -272,11 +275,6 @@ private:
     void performHorizontalLayout(const LayoutContext &ctx, bool animated);
     void performVerticalLayout(const LayoutContext &ctx, bool animated);
 
-    /**
-     * @brief Show a popup informing the user of some big tab visibility changes
-     **/
-    void showTabVisibilityInfoPopup();
-
     void resizeAddButton();
 
     void updateGroupButtonVisibility();
@@ -331,6 +329,7 @@ private:
 
     bool allowUserTabManagement_ = false;
     bool showTabs_ = true;
+    bool showLine_ = true;
     bool showAddButton_ = false;
     int lineOffset_ = 20;
     int mouseWheelDelta_ = 0;
@@ -382,6 +381,8 @@ public:
 protected:
     void showEvent(QShowEvent *event) override;
 
+    void setShowTabs(bool value) override;
+
     void afterPageAdded() override;
     void afterPageRemoved() override;
     void afterPageMoved() override;
@@ -394,10 +395,15 @@ private:
     pajlada::Signals::SignalHolder signalHolder_;
 
     // Main window on Windows has basically a duplicate of this in Window
-    PixmapButton *streamerModeIcon_{};
+    SvgButton *streamerModeIcon_{};
     void updateStreamerModeIcon();
 
     void setLockNotebookLayout(bool value) override;
+
+    /**
+     * @brief Show a popup informing the user of some big tab visibility changes
+     **/
+    void showTabVisibilityInfoPopup();
 };
 
 }  // namespace chatterino

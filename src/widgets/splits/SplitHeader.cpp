@@ -51,6 +51,7 @@
 #include "widgets/helper/ChannelView.hpp"
 #include "widgets/helper/CommonTexts.hpp"
 #include "widgets/Label.hpp"
+#include "widgets/splits/KickPredictionWidget.hpp"
 #include "widgets/splits/PinnedMessageWidget.hpp"
 #include "widgets/splits/Split.hpp"
 #include "widgets/splits/SplitContainer.hpp"
@@ -241,6 +242,8 @@ bool canUseFollowButtonForChannel(const TwitchChannel &channel)
     return auth.login.isEmpty() ||
            auth.login.compare(channel.getName(), Qt::CaseInsensitive) != 0;
 }
+constexpr const QColor UNSELECTED_BUTTON_LIGHT(0x42, 0x42, 0x42);
+constexpr const QColor UNSELECTED_BUTTON_DARK(0xc0, 0xc0, 0xc0);
 
 auto formatRoomModeUnclean(const TwitchChannel::RoomModes &modes) -> QString
 {
@@ -714,9 +717,18 @@ void SplitHeader::initializeLayout()
         this, {4, 4});
     this->pinButton_->setToolTip(QStringLiteral("Toggle pinned message"));
     this->pinButton_->setColor(this->theme->isLightTheme()
-                                   ? QColor(0x42, 0x42, 0x42)
-                                   : QColor(0xc0, 0xc0, 0xc0));
+                                   ? UNSELECTED_BUTTON_LIGHT
+                                   : UNSELECTED_BUTTON_DARK);
     this->pinButton_->hide();
+
+    this->predictionButton_ = new SvgButton(
+        {
+            .dark = ":/buttons/predictions.svg",
+            .light = ":/buttons/predictions.svg",
+        },
+        this, {4, 4});
+    this->predictionButton_->setToolTip(u"Toggle prediction"_s);
+    this->predictionButton_->hide();
 
     this->addButton_ = new DrawnButton(DrawnButton::Symbol::Plus,
                                        {
@@ -769,6 +781,7 @@ void SplitHeader::initializeLayout()
         }),
 
         this->manageChannelButton_,
+        this->predictionButton_,
         // moderator
         this->moderationButton_,
         this->recordingButton_,
@@ -878,6 +891,10 @@ void SplitHeader::initializeLayout()
         this->sharedChatButton_, &Button::leftMousePress, this, [this] {
             this->sharedChatButton_->setMenu(this->createSharedChatMenu());
         });
+    QObject::connect(this->predictionButton_, &Button::leftClicked, this,
+                     [this]() {
+                         this->split_->toggleKickPredictionBanner();
+                     });
 
     QObject::connect(this->addButton_, &Button::leftClicked, this, [this]() {
         this->split_->addSibling();
@@ -983,49 +1000,55 @@ std::unique_ptr<QMenu> SplitHeader::createMainMenu()
                     this->split_, &Split::openModViewInBrowser);
             }
         }
-
-        if (twitchChannel)
-        {
-            auto managedChannel =
-                std::dynamic_pointer_cast<TwitchChannel>(selected);
-            auto *manageAction =
-                menu->addAction("Manage channel...", this->split_,
-                                [managedChannel, parent = this->split_] {
-                                    ChannelManagementDialog::showForChannel(
-                                        managedChannel, parent);
-                                });
-            manageAction->setToolTip(
-                "Edit stream information or run a commercial as the "
-                "broadcaster or a verified channel editor.");
-
-            menu->addAction(
-                    "Create a clip",
-                    h->getDisplaySequence(HotkeyCategory::Split, "createClip"),
-                    this->split_,
-                    [twitchChannel] {
-                        twitchChannel->createClip({}, {});
-                    })
-                ->setVisible(twitchChannel->isLive());
-        }
-
-        if (this->split_->getIndirectChannel().getType() ==
-            Channel::Type::TwitchWatching)
-        {
-            menu->addAction("Reset /watching", this->split_, [] {
-                if (!getApp()
-                         ->getTwitch()
-                         ->getWatchingChannel()
-                         .get()
-                         ->isEmpty())
-                {
-                    getApp()->getTwitch()->setWatchingChannel(
-                        Channel::getEmpty());
-                }
-            });
-        }
-
-        menu->addSeparator();
     }
+
+    menu->addAction(
+        "Followed channels",
+        h->getDisplaySequence(HotkeyCategory::Window, "openFollowedChannels"),
+        this, [this] {
+            auto *window = dynamic_cast<Window *>(this->window());
+            if (window != nullptr)
+            {
+                window->showFollowedChannels();
+            }
+        });
+    menu->addSeparator();
+
+    if (twitchChannel)
+    {
+        auto managedChannel =
+            std::dynamic_pointer_cast<TwitchChannel>(selected);
+        auto *manageAction = menu->addAction(
+            "Manage channel...", this->split_,
+            [managedChannel, parent = this->split_] {
+                ChannelManagementDialog::showForChannel(managedChannel, parent);
+            });
+        manageAction->setToolTip(
+            "Edit stream information or run a commercial as the "
+            "broadcaster or a verified channel editor.");
+
+        menu->addAction(
+                "Create a clip",
+                h->getDisplaySequence(HotkeyCategory::Split, "createClip"),
+                this->split_,
+                [twitchChannel] {
+                    twitchChannel->createClip({}, {});
+                })
+            ->setVisible(twitchChannel->isLive());
+    }
+
+    if (this->split_->getIndirectChannel().getType() ==
+        Channel::Type::TwitchWatching)
+    {
+        menu->addAction("Reset /watching", this->split_, [] {
+            if (!getApp()->getTwitch()->getWatchingChannel().get()->isEmpty())
+            {
+                getApp()->getTwitch()->setWatchingChannel(Channel::getEmpty());
+            }
+        });
+    }
+
+    menu->addSeparator();
 
     if (this->split_->getSelectedChannel()->getType() ==
         Channel::Type::TwitchWhispers)
@@ -1605,6 +1628,15 @@ void SplitHeader::handleChannelChanged()
                 kickChannel->streamDataChanged, [this]() {
                     this->updateChannelText();
                 });
+            this->channelConnections_.managedConnect(
+                kickChannel->predictionChanged, [this]() {
+                    this->updatePredictionButton();
+                });
+            this->channelConnections_.managedConnect(
+                this->split_->getKickPredictionBanner()->visibilityChanged,
+                [this]() {
+                    this->updatePredictionButton();
+                });
         }
         else if (auto *youtubeChannel =
                      dynamic_cast<YouTubeChannel *>(selected.get()))
@@ -1711,6 +1743,7 @@ void SplitHeader::handleChannelChanged()
     this->updateSharedChatButton();
 
     this->updateIcons();
+    this->updatePredictionButton();
 }
 
 void SplitHeader::scaleChangedEvent(float scale)
@@ -1732,6 +1765,7 @@ void SplitHeader::scaleChangedEvent(float scale)
     this->chattersButton_->setFixedWidth(w);
     this->pinButton_->setFixedWidth(w);
     this->sharedChatButton_->setMaximumWidth(int(104 * scale));
+    this->predictionButton_->setFixedWidth(w);
 
     this->addButton_->setFixedWidth(addSplitWidth);
     this->updateAutoModLayout();
@@ -2155,8 +2189,28 @@ void SplitHeader::updatePinButton()
     else
     {
         this->pinButton_->setColor(this->theme->isLightTheme()
-                                       ? QColor(0x42, 0x42, 0x42)
-                                       : QColor(0xc0, 0xc0, 0xc0));
+                                       ? UNSELECTED_BUTTON_LIGHT
+                                       : UNSELECTED_BUTTON_DARK);
+    }
+}
+
+void SplitHeader::updatePredictionButton()
+{
+    auto channel = this->split_->getSelectedChannel();
+    auto *kickChannel = dynamic_cast<KickChannel *>(channel.get());
+    const bool hasPrediction =
+        kickChannel != nullptr && kickChannel->currentPrediction() != nullptr;
+
+    this->predictionButton_->setVisible(hasPrediction);
+    if (hasPrediction && this->split_->getKickPredictionBanner()->isVisible())
+    {
+        this->predictionButton_->setColor(this->theme->accent);
+    }
+    else
+    {
+        this->predictionButton_->setColor(this->theme->isLightTheme()
+                                              ? UNSELECTED_BUTTON_LIGHT
+                                              : UNSELECTED_BUTTON_DARK);
     }
 }
 
@@ -2675,6 +2729,10 @@ void SplitHeader::themeChangedEvent()
             .backgroundHover = bg,
         });
     }
+
+    // Re-apply button colors to respect updated theme
+    this->updatePinButton();
+    this->updatePredictionButton();
 
     this->update();
 }

@@ -339,11 +339,11 @@ void YouTubeChannel::failPendingMessage(QStringView localMessageID,
 
     auto failure = std::const_pointer_cast<Message>(
         makeSystemMessage(u"Failed to send YouTube message: "_s + error,
-                          existing->serverReceivedTime.time()));
+                          existing->timestamp.time()));
     failure->id = existing->id;
     failure->channelName = this->getName();
     failure->platform = MessagePlatform::YouTube;
-    failure->serverReceivedTime = existing->serverReceivedTime;
+    failure->timestamp = existing->timestamp;
     failure->flags.set(MessageFlag::DoNotLog);
     this->replaceMessage(existing, failure);
     getApp()->getTwitch()->getMentionsChannel()->replaceMessage(existing,
@@ -1505,7 +1505,7 @@ void YouTubeChannel::deleteMessage(const QString &messageID)
     const auto targetText =
         targetMessage ? targetMessage->messageText : QString{};
     const auto targetPublishedAt =
-        targetMessage ? targetMessage->serverReceivedTime : QDateTime{};
+        targetMessage ? targetMessage->timestamp : QDateTime{};
     const bool confirmsModeratorAccess =
         targetMessage && !targetMessage->userID.isEmpty() &&
         targetMessage->userID != actingAccountID;

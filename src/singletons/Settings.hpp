@@ -611,6 +611,7 @@ public:
     BoolSetting enableZeroWidthEmotes = {"/emotes/enableZeroWidthEmotes", true};
     BoolSetting enableEmoteModifiers = {"/emotes/enableModifiers", true};
     FloatSetting emoteScale = {"/emotes/scale", 1.F};
+    FloatSetting gigantifiedEmoteScale = {"/emotes/gigantifiedScale", 4.F};
     EnumStringSetting<EmoteTooltipScale> emoteTooltipScale = {
         "/emotes/tooltipScale",
         EmoteTooltipScale::Medium,
@@ -846,6 +847,7 @@ public:
         "/misc/chatSendProtocol", ChatSendProtocol::Default};
 
     BoolSetting openLinksIncognito = {"/misc/openLinksIncognito", false};
+    BoolSetting openStreamsIncognito = {"/misc/openStreamsIncognito", true};
 
     EnumSetting<ThumbnailPreviewMode> emotesTooltipPreview = {
         "/misc/emotesTooltipPreview",

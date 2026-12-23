@@ -165,10 +165,10 @@ enum class MessageElementFlag : int64_t {
     NoUsernamePaint = (1LL << 54),
 
     Badges = BadgeGlobalAuthority | BadgePredictions | BadgeChannelAuthority |
-             BadgeSubscription | BadgeVanity | BadgeChatterino | BadgeSevenTV |
-             BadgeFfz | BadgeSharedChannel | BadgeBttv | BadgeHomies |
-             BadgeMoltorino | BadgeDecrypted | BadgeFfzAp | BadgeBluzyrino |
-             BadgeJilChat | BadgeBadgeHQ,
+        BadgeSubscription | BadgeVanity | BadgeChatterino | BadgeSevenTV |
+        BadgeFfz | BadgeSharedChannel | BadgeBttv | BadgeHomies |
+        BadgeMoltorino | BadgeDecrypted | BadgeFfzAp | BadgeBluzyrino |
+        BadgeJilChat | BadgeBadgeHQ,
 
     ChannelName = (1LL << 20),
 
@@ -226,7 +226,7 @@ enum class MessageElementFlag : int64_t {
     PlatformBadgeIfUnselected = (1LL << 52),
 
     Default = Timestamp | Badges | Username | BitsStatic | EmoteImage |
-              BitsAmount | Text | AlwaysShow,
+        BitsAmount | Text | AlwaysShow,
 };
 using MessageElementFlags = FlagsEnum<MessageElementFlag>;
 
@@ -354,8 +354,7 @@ class TextElement : public MessageElement
     friend class LayeredEmoteElement;
 
 protected:
-    struct CloneTag {
-    };
+    struct CloneTag {};
 
 public:
     static constexpr CloneTag CLONE{};
@@ -639,7 +638,7 @@ class EmoteElement : public MessageElement
 
 public:
     static constexpr std::string_view TYPE = "emote";
-    static constexpr int GIGANTIFIED_LOGICAL_SIZE = 112;
+    static constexpr int GIGANTIFIED_BASE_LOGICAL_SIZE = 28;
     static constexpr int TWITCH_GIF_LOGICAL_SIZE = 250;
     static constexpr int TWITCH_GIF_EMOTE_HEIGHT = 28;
 
@@ -863,8 +862,7 @@ private:
 class TimestampElement : public MessageElement
 {
 protected:
-    struct CloneConstructorTag {
-    };
+    struct CloneConstructorTag {};
 
 public:
     static constexpr std::string_view TYPE = "timestamp";
@@ -980,6 +978,17 @@ public:
 private:
     ImageSet images_;
     QString copyText_;
+};
+
+class TwitchGifElement : public ScalingImageElement
+{
+public:
+    TwitchGifElement(ImageSet images, QString copyText);
+
+    void addToContainer(MessageLayoutContainer &container,
+                        const MessageLayoutContext &ctx) override;
+
+    std::unique_ptr<MessageElement> clone() const override;
 };
 
 class ReplyCurveElement : public MessageElement

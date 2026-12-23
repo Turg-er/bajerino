@@ -25,8 +25,6 @@
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QMenu>
-#include <QPainter>
-#include <QPaintEvent>
 #include <QScrollArea>
 #include <QShowEvent>
 #include <QTimer>
@@ -45,15 +43,12 @@ namespace chatterino {
 
 namespace {
 
-constexpr auto MUTED_STYLE = "color: #adadb8;";
 constexpr qreal ENCRYPTION_ICON_SCALE = 0.25;
 
 }  // namespace
 
 PinnedMessageWidget::PinnedMessageWidget(QWidget *parent)
-    : BaseWidget(parent)
-    , pinnedByLabel_(new QLabel(this))
-    , countdownLabel_(new QLabel(this))
+    : SplitBanner(parent)
     , menuButton_(new DrawnButton(DrawnButton::Symbol::Kebab, {}, this))
     , messageScrollArea_(new QScrollArea(this))
     , messageLabel_(new QLabel(this))
@@ -62,36 +57,21 @@ PinnedMessageWidget::PinnedMessageWidget(QWidget *parent)
     , progressTimer_(new QTimer(this))
     , autoHideTimer_(new QTimer(this))
 {
-    this->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Minimum);
-
-    auto *outerBox = new QVBoxLayout(this);
-    outerBox->setContentsMargins(0, 0, 0, 0);
-    outerBox->setSpacing(0);
-
-    auto *contentBox = new QVBoxLayout();
-    contentBox->setContentsMargins(8, 6, 8, 6);
-    contentBox->setSpacing(3);
-
     // Header row: "Pinned by <user>"  [⋮]
-    auto *headerRow = new QHBoxLayout();
-    headerRow->setSpacing(4);
-
-    headerRow->addWidget(this->pinnedByLabel_);
-    headerRow->addStretch(1);
     this->menuButton_->setScaleIndependentSize(28, 28);
     this->menuButton_->setToolTip(u"Mod options"_s);
     this->menuButton_->setMenu(this->buildModMenu());
     this->menuButton_->hide();
-    headerRow->addWidget(this->menuButton_);
+    this->headerRow_->addWidget(this->menuButton_);
     this->toggleButton_ = new LabelButton(u"↔"_s, this);
     this->toggleButton_->setToolTip(u"Cycle banners"_s);
     this->toggleButton_->hide();
-    headerRow->addWidget(this->toggleButton_);
+    this->headerRow_->addWidget(this->toggleButton_);
     QObject::connect(this->toggleButton_, &Button::leftClicked, this, [this] {
         this->toggleBannerRequested.invoke();
     });
     this->closeButton_ = new LabelButton(u"×"_s, this);
-    headerRow->addWidget(this->closeButton_);
+    this->headerRow_->addWidget(this->closeButton_);
     QObject::connect(this->closeButton_, &Button::leftClicked, this, [this] {
         if (getSettings()->pinCloseButtonAction == 1 && this->channel_ &&
             this->channel_->canManagePinnedMessages())
@@ -106,8 +86,6 @@ PinnedMessageWidget::PinnedMessageWidget(QWidget *parent)
             this->dismissed.invoke();
         }
     });
-
-    contentBox->addLayout(headerRow);
 
     // Message body
     this->messageLabel_->setWordWrap(true);
@@ -131,7 +109,7 @@ PinnedMessageWidget::PinnedMessageWidget(QWidget *parent)
     this->messageScrollArea_->setSizePolicy(QSizePolicy::Expanding,
                                             QSizePolicy::Fixed);
     this->messageScrollArea_->setWidget(this->messageLabel_);
-    contentBox->addWidget(this->messageScrollArea_);
+    this->contentBox_->addWidget(this->messageScrollArea_);
     this->messageView_ =
         new ChannelView(this, ChannelView::Context::UserCard, 1);
     this->messageView_->setTransparentBackground(true);
@@ -145,13 +123,13 @@ PinnedMessageWidget::PinnedMessageWidget(QWidget *parent)
         std::make_shared<Channel>(QString{}, Channel::Type::None, 1);
     this->messageView_->setChannel(this->displayChannel_);
     this->messageView_->hide();
-    contentBox->addWidget(this->messageView_);
+    this->contentBox_->addWidget(this->messageView_);
     this->settingsConnections_.managedConnect(this->messageView_->layoutChanged,
                                               [this] {
                                                   this->updateMessageHeight();
                                               });
     this->expandButton_ = new LabelButton(u"Expand"_s, this);
-    contentBox->addWidget(this->expandButton_, 0, Qt::AlignRight);
+    this->contentBox_->addWidget(this->expandButton_, 0, Qt::AlignRight);
     QObject::connect(this->expandButton_, &Button::leftClicked, this, [this] {
         this->expanded_ = !this->expanded_;
         this->updateMessageHeight();
@@ -170,24 +148,20 @@ PinnedMessageWidget::PinnedMessageWidget(QWidget *parent)
     footerRow->addWidget(this->footerLabel_);
     footerRow->addStretch(1);
 
-    this->countdownLabel_->setStyleSheet(MUTED_STYLE);
-    this->countdownLabel_->hide();
     footerRow->addWidget(this->countdownLabel_);
-    contentBox->addLayout(footerRow);
+    this->contentBox_->addLayout(footerRow);
 
-    outerBox->addLayout(contentBox);
+    getSettings()->showTimestamps.connect(
+        [this] {
+            this->updateFooter();
+        },
+        this->settingsHolder_, false);
 
-    // 1px bottom border - separates pin widget from the chat view below
-    auto *bottomBorder = new QWidget(this);
-    bottomBorder->setFixedHeight(1);
-    bottomBorder->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
-    bottomBorder->setAutoFillBackground(true);
-    {
-        QPalette pal = bottomBorder->palette();
-        pal.setColor(QPalette::Window, pal.color(QPalette::Mid));
-        bottomBorder->setPalette(pal);
-    }
-    outerBox->addWidget(bottomBorder);
+    getSettings()->timestampFormat.connect(
+        [this] {
+            this->updateFooter();
+        },
+        this->settingsHolder_, false);
 
     // Countdown timer (fires every second)
     this->progressTimer_->setInterval(1s);
@@ -258,17 +232,17 @@ void PinnedMessageWidget::tickProgress()
     QString remaining = u"Indefinitely"_s;
     if (this->pinEndsAt_.isValid())
     {
-        const auto seconds = (now.msecsTo(this->pinEndsAt_) + 999) / 1000;
-        remaining = u"%1:%2"_s.arg(seconds / 60).arg(seconds % 60, 2, 10, u'0');
+        remaining = formatCountdown(
+            std::chrono::milliseconds(now.msecsTo(this->pinEndsAt_)));
     }
-    this->pinnedByLabel_->setText(
+    this->headerLabel_->setText(
         this->pinnedByText_ + ((mode == 0 || mode == 1) && !timestamp.isEmpty()
                                    ? u" · " + timestamp.toHtmlEscaped()
                                    : QString{}));
     this->countdownLabel_->setText(remaining);
     this->countdownLabel_->setVisible(mode == 0 || mode == 2);
-    this->pinnedByLabel_->setToolTip(mode == 3 ? timestamp + u" · " + remaining
-                                               : QString{});
+    this->headerLabel_->setToolTip(mode == 3 ? timestamp + u" · " + remaining
+                                             : QString{});
 }
 
 void PinnedMessageWidget::paintEvent(QPaintEvent *event)
@@ -447,12 +421,7 @@ void PinnedMessageWidget::refresh()
     this->encryptionIcon_->setVisible(decrypted);
     this->updateMessageHeight();
 
-    {
-        const QString sentAt = pin->startsAt.toLocalTime().toString(
-            getSettings()->timestampFormat);
-        this->footerLabel_->setText(u"Sent by %1 \u00B7 %2"_s.arg(
-            pin->sender.formatted(mode).toHtmlEscaped(), sentAt));
-    }
+    this->updateFooter();
 
     this->pinEndsAt_ = pin->endsAt.value_or(QDateTime{});
     this->tickProgress();
@@ -477,6 +446,31 @@ void PinnedMessageWidget::refresh()
     {
         this->autoHideTimer_->start(30s);
     }
+}
+
+void PinnedMessageWidget::updateFooter()
+{
+    if (!this->channel_)
+    {
+        return;
+    }
+    const auto *pin = this->channel_->getPinnedMessage();
+    if (!pin)
+    {
+        return;
+    }
+
+    const auto mode = static_cast<UsernameDisplayMode>(
+        getSettings()->usernameDisplayMode.getValue());
+
+    QString text =
+        u"Sent by %1"_s.arg(pin->sender.formatted(mode).toHtmlEscaped());
+    if (getSettings()->showTimestamps)
+    {
+        text += u" \u00B7 %1"_s.arg(pin->startsAt.toLocalTime().toString(
+            getSettings()->timestampFormat));
+    }
+    this->footerLabel_->setText(text);
 }
 
 void PinnedMessageWidget::toggleUserPinned()
@@ -539,19 +533,19 @@ void PinnedMessageWidget::updateMessageHeightIfNeeded()
 
 void PinnedMessageWidget::resizeEvent(QResizeEvent *event)
 {
-    BaseWidget::resizeEvent(event);
+    SplitBanner::resizeEvent(event);
     this->updateMessageHeight();
 }
 
 void PinnedMessageWidget::showEvent(QShowEvent *event)
 {
-    BaseWidget::showEvent(event);
+    SplitBanner::showEvent(event);
     this->visibilityChanged.invoke();
 }
 
 void PinnedMessageWidget::hideEvent(QHideEvent *event)
 {
-    BaseWidget::hideEvent(event);
+    SplitBanner::hideEvent(event);
     this->visibilityChanged.invoke();
 }
 
@@ -562,10 +556,7 @@ void PinnedMessageWidget::scaleChangedEvent(float newScale)
     const auto contentScale =
         std::clamp(getSettings()->pinnedContentScale.getValue(), 0.5F, 3.0F);
     this->messageView_->setOverrideScale(newScale * contentScale);
-    QFont headerFont = this->pinnedByLabel_->font();
-    headerFont.setPointSizeF(9.5F * newScale);
-    this->pinnedByLabel_->setFont(headerFont);
-    this->countdownLabel_->setFont(headerFont);
+    SplitBanner::scaleChangedEvent(newScale);
 
     QFont bodyFont = this->messageLabel_->font();
     bodyFont.setPointSizeF(11.0F * newScale * contentScale);
@@ -583,11 +574,6 @@ void PinnedMessageWidget::scaleChangedEvent(float newScale)
                                              Qt::SmoothTransformation);
     this->encryptionIcon_->setFixedSize(scaledLock.size());
     this->encryptionIcon_->setPixmap(scaledLock);
-}
-
-void PinnedMessageWidget::mousePressEvent(QMouseEvent *event)
-{
-    // ignore to disable the parent's right click menu
 }
 
 void PinnedMessageWidget::setPinnedMessage(

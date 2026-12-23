@@ -8,7 +8,6 @@
 #include "messages/MessageFlag.hpp"
 #include "providers/twitch/api/HelixEnums.hpp"
 #include "providers/twitch/ChannelPointReward.hpp"
-#include "util/DebugCount.hpp"
 #include "util/QStringHash.hpp"
 
 #include <QColor>
@@ -70,11 +69,13 @@ struct Message {
     QString timeoutUser;
     QString channelName;
     QColor usernameColor;
-    QDateTime serverReceivedTime;
+    QDateTime timestamp;
 
     /// List of Twitch badges associated with this message
     std::vector<TwitchBadge> twitchBadges;
 
+    /// Authority badges the author only has in the source channel of a shared
+    /// chat message. These are also included in `twitchBadges`.
     std::unique_ptr<const std::vector<TwitchBadge>> sharedChatSourceBadges;
 
     std::unordered_map<QString, QString> twitchBadgeInfos;
@@ -147,6 +148,10 @@ struct Message {
     ScrollbarHighlight getScrollBarHighlight() const;
     bool isHiddenByClientNonce() const;
     bool usesTwitchGigantifyPresentation() const;
+
+    /// Returns true if the author only has this badge in the source channel of
+    /// a shared chat message (i.e. not in the channel showing the message).
+    bool isSourceOnlyBadge(const TwitchBadge &badge) const;
 
     QString getHeaderText() const;
 

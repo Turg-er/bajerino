@@ -185,7 +185,7 @@ void Button::enterEvent(QEnterEvent * /*event*/)
     if (!this->mouseOver_)
     {
         this->mouseOver_ = true;
-        this->effectTimer_.start();
+        this->startEffectTimer();
         this->update();
         this->mouseOverUpdated();
     }
@@ -196,7 +196,7 @@ void Button::leaveEvent(QEvent * /*event*/)
     if (this->mouseOver_)
     {
         this->mouseOver_ = false;
-        this->effectTimer_.start();
+        this->startEffectTimer();
         this->update();
         this->mouseOverUpdated();
     }
@@ -303,7 +303,15 @@ void Button::mouseMoveEvent(QMouseEvent *event)
 void Button::addClickEffect(QPoint position)
 {
     this->clickEffects_.emplace_back(position);
-    this->effectTimer_.start();
+    this->startEffectTimer();
+}
+
+void Button::startEffectTimer()
+{
+    if (!this->effectTimer_.isActive())
+    {
+        this->effectTimer_.start();
+    }
 }
 
 void Button::onMouseEffectTimeout()
@@ -353,11 +361,7 @@ void Button::onMouseEffectTimeout()
     {
         this->update();
     }
-
-    const bool hoverAnimationFinished =
-        (this->mouseOver_ && this->hoverMultiplier_ == 1) ||
-        (!this->mouseOver_ && this->hoverMultiplier_ == 0);
-    if (hoverAnimationFinished && this->clickEffects_.empty())
+    else
     {
         this->effectTimer_.stop();
     }
