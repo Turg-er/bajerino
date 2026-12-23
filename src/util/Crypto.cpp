@@ -4,11 +4,13 @@
 #include <openssl/rand.h>
 #include <QChar>
 #include <QCryptographicHash>
+#include <QStringDecoder>
 
 #include <algorithm>
 #include <array>
 #include <memory>
 #include <stdexcept>
+#include <utility>
 
 namespace {
 
@@ -158,7 +160,10 @@ QString encryptMessage(QStringView message, QStringView encryptionPassword)
         auto encryptionKey = deriveEncryptionKey(encryptionPassword);
 
         std::array<unsigned char, 16> iv{};
-        RAND_bytes(iv.data(), static_cast<int>(iv.size()));
+        if (RAND_bytes(iv.data(), static_cast<int>(iv.size())) != 1)
+        {
+            throw std::runtime_error("RAND_bytes failed");
+        }
 
         auto encryptedText = aesEncrypt(message.toUtf8(),
                                         reinterpret_cast<const unsigned char *>(
@@ -196,11 +201,23 @@ bool decryptMessage(QString &message, QStringView encryptionPassword)
         auto cipherText = encryptedBytes.sliced(16);
         encryptedBytes.resize(16);
 
-        message = QString::fromUtf8(aesDecrypt(
+        const auto plaintext = aesDecrypt(
             cipherText,
             reinterpret_cast<const unsigned char *>(encryptionKey.constData()),
             reinterpret_cast<const unsigned char *>(
-                encryptedBytes.constData())));
+                encryptedBytes.constData()));
+
+        // The padding is valid for about 1 in 256 messages encrypted with
+        // another password. Don't show these as (garbled) decrypted messages.
+        QStringDecoder decoder(QStringDecoder::Utf8,
+                               QStringDecoder::Flag::Stateless);
+        QString decoded = decoder.decode(plaintext);
+        if (decoder.hasError())
+        {
+            throw std::runtime_error("Decrypted payload isn't valid UTF-8");
+        }
+
+        message = std::move(decoded);
         return true;
     }
     catch (const std::runtime_error &)
