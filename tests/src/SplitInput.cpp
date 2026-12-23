@@ -935,6 +935,104 @@ TEST_P(SplitInputTest, Reply)
                                 << expected << "', but got '" << actual << "'";
 }
 
+TEST(SplitInput, EncryptedMessageLength)
+{
+    MockApplication app;
+    testing::NiceMock<mock::Helix> helix;
+    initializeHelix(&helix);
+    app.settings.showMessageLength = true;
+    app.settings.messageOverflow = MessageOverflow::Highlight;
+
+    auto channel = std::make_shared<TwitchChannel>(u"pajlada"_s);
+    Split split(nullptr);
+    split.setChannel(IndirectChannel{channel});
+    TestableSplitInput input(&split);
+    auto *label = input.ui_.textEditLength;
+
+    const auto setEncrypted = [&](bool encrypted) {
+        app.settings.encryptionChannelStates =
+            QHash<QString, bool>{{u"pajlada"_s, encrypted}};
+    };
+    const auto isRed = [&] {
+        return label->styleSheet().contains(u"red");
+    };
+    // The start of the red part of the input, or -1
+    const auto redFrom = [&] {
+        for (const auto &selection : input.ui_.textEdit->extraSelections())
+        {
+            if (selection.format.foreground().color() == QColor(Qt::red))
+            {
+                return selection.cursor.selectionStart();
+            }
+        }
+        return -1;
+    };
+
+    // not encrypted
+    input.setInputText(QString(500, 'a'));
+    EXPECT_EQ(label->text(), u"500");
+    EXPECT_FALSE(isRed());
+
+    // toggling updates the length without changing the input
+    setEncrypted(true);
+    EXPECT_EQ(label->text(), u"528");
+    EXPECT_TRUE(isRed());
+    EXPECT_EQ(redFrom(), 479);
+    EXPECT_EQ(input.getInputText().size(), 500);
+    setEncrypted(false);
+    EXPECT_EQ(label->text(), u"500");
+    EXPECT_FALSE(isRed());
+    EXPECT_EQ(redFrom(), -1);
+    setEncrypted(true);
+
+    input.setInputText(QString(479, 'a'));
+    EXPECT_EQ(label->text(), u"496");
+    EXPECT_FALSE(isRed());
+    EXPECT_EQ(redFrom(), -1);
+    input.setInputText(QString(480, 'a'));
+    EXPECT_EQ(label->text(), u"512");
+    EXPECT_TRUE(isRed());
+    EXPECT_EQ(redFrom(), 479);
+
+    // characters that take up multiple bytes (3 and 4)
+    input.setInputText(QString(159, u'한'));
+    EXPECT_FALSE(isRed());
+    input.setInputText(QString(160, u'한'));
+    EXPECT_TRUE(isRed());
+    EXPECT_EQ(redFrom(), 159);
+    input.setInputText(u"😂"_s.repeated(119));
+    EXPECT_FALSE(isRed());
+    input.setInputText(u"😂"_s.repeated(120));
+    EXPECT_TRUE(isRed());
+    EXPECT_EQ(redFrom(), 119 * 2);
+
+    // /d sends without encryption, /me is encrypted
+    input.setInputText(u"/d "_s + QString(480, 'a'));
+    EXPECT_FALSE(isRed());
+    input.setInputText(u"/me "_s + QString(476, 'a'));
+    EXPECT_TRUE(isRed());
+
+    // /e always encrypts
+    setEncrypted(false);
+    input.setInputText(u"/e "_s + QString(479, 'a'));
+    EXPECT_FALSE(isRed());
+    input.setInputText(u"/e "_s + QString(480, 'a'));
+    EXPECT_TRUE(isRed());
+    EXPECT_EQ(redFrom(), 3 + 479);
+
+    // the input is limited to what can be sent
+    app.settings.messageOverflow = MessageOverflow::Prevent;
+    setEncrypted(true);
+    input.setInputText(QString(500, 'a'));
+    EXPECT_EQ(input.getInputText().size(), 479);
+    EXPECT_FALSE(isRed());
+    input.setInputText(u"😂"_s.repeated(130));
+    EXPECT_EQ(input.getInputText(), u"😂"_s.repeated(119));
+    setEncrypted(false);
+    input.setInputText(QString(510, 'a'));
+    EXPECT_EQ(input.getInputText().size(), 500);
+}
+
 TEST(SplitInput, EscapeCancelsReply)
 {
     MockApplication app;

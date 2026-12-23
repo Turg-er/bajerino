@@ -28,6 +28,7 @@
 #include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <vector>
 
 class QMimeData;
@@ -195,6 +196,7 @@ protected:
     QString outgoingTranslationTargetLanguage() const;
     bool shouldTranslateOutgoingMessage(const QString &message) const;
     QString currentOutgoingMessageBody() const;
+    QString outgoingMessageBody(QString message) const;
     bool maybeSendTranslatedMessage(const QString &message,
                                     const std::vector<QString> &arguments,
                                     const ChannelPtr &channel);
@@ -230,6 +232,20 @@ protected:
     // Returns true if the channel this input is connected to is a Twitch channel,
     // the user's setting is set to Prevent, and the given text goes beyond the Twitch message length limit
     bool shouldPreventInput(const QString &text) const;
+
+    /// Returns the length of the encrypted message that would be sent for the
+    /// given `input`, or nullopt if it wouldn't be encrypted.
+    std::optional<qsizetype> encryptedInputLength(const QString &input,
+                                                  bool expandCommands) const;
+
+    /// Returns how much of `input` can be sent as an encrypted message.
+    qsizetype encryptedInputLimit(const QString &input,
+                                  bool expandCommands) const;
+
+    /// Updates the message length and the highlights in the input.
+    /// `text` is the input with commands expanded.
+    void updateMessageLength(const QString &text);
+    void refreshMessageLength();
 
     int marginForTheme() const;
 

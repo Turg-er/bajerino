@@ -42,3 +42,22 @@ TEST(Crypto, WrongPasswordDoesNotShowGarbage)
         EXPECT_EQ(message, encrypted);
     }
 }
+
+TEST(Crypto, EncryptedMessageLength)
+{
+    for (const auto &text :
+         {u"a"_s, u"öäü 😂 한국어"_s, QString(15, 'a'), QString(16, 'a'),
+          QString(479, 'a'), QString(480, 'a'), QString(160, u'한')})
+    {
+        EXPECT_EQ(encryptedMessageLength(text),
+                  encryptMessage(text, u"password").size());
+    }
+
+    EXPECT_EQ(encryptedMessageLength(u"a"), 32);
+    EXPECT_EQ(encryptedMessageLength(QString(15, 'a')), 32);
+    EXPECT_EQ(encryptedMessageLength(QString(16, 'a')), 48);
+
+    // The longest message that fits in Twitch's limit of 500 characters
+    EXPECT_EQ(encryptedMessageLength(QString(479, 'a')), 496);
+    EXPECT_EQ(encryptedMessageLength(QString(480, 'a')), 512);
+}

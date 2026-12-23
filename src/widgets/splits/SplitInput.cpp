@@ -15,11 +15,13 @@
 #include "controllers/completion/sources/EmoteSource.hpp"
 #include "controllers/completion/strategies/CommandStrategy.hpp"
 #include "controllers/completion/TabCompletionModel.hpp"
+#include "controllers/emotes/EmoteController.hpp"
 #include "controllers/hotkeys/HotkeyController.hpp"
 #include "controllers/spellcheck/SpellChecker.hpp"
 #include "messages/Image.hpp"
 #include "messages/Link.hpp"
 #include "messages/Message.hpp"
+#include "providers/emoji/Emojis.hpp"
 #include "providers/kick/KickChannel.hpp"
 #include "providers/potat/PotatCommands.hpp"
 #include "providers/tiktok/TikTokText.hpp"
@@ -38,6 +40,7 @@
 #include "singletons/ThemeCustomization.hpp"
 #include "singletons/UrlShortener.hpp"
 #include "singletons/WindowManager.hpp"
+#include "util/Crypto.hpp"
 #include "util/Helpers.hpp"
 #include "util/LayoutCreator.hpp"
 #include "util/MultiChannel.hpp"
@@ -604,6 +607,44 @@ int messageLimitForChannel(const ChannelPtr &channel)
     return channel != nullptr && channel->isYouTubeChannel()
                ? YOUTUBE_MESSAGE_LIMIT
                : TWITCH_MESSAGE_LIMIT;
+}
+
+/// Returns the text that is encrypted when sending `message` in `channel`, or
+/// nullopt if it's sent as is. See TwitchChannel::prepareMessage.
+std::optional<QString> textToEncrypt(const QString &message,
+                                     const ChannelPtr &channel)
+{
+    if (channel == nullptr || !channel->isTwitchChannel())
+    {
+        return std::nullopt;
+    }
+
+    auto text = getApp()
+                    ->getEmotes()
+                    ->getEmojis()
+                    ->replaceShortCodes(message)
+                    .simplified();
+    if (text.startsWith(u"/e "))
+    {
+        return text.mid(3);
+    }
+
+    const auto channelStates =
+        getSettings()->encryptionChannelStates.getValue();
+    if (!channelStates.value(channel->getName(), false))
+    {
+        return std::nullopt;
+    }
+
+    // Commands (including /d) aren't sent as an encrypted message.
+    // Unknown ones, for example /me, are.
+    if (text.startsWith(u'/') &&
+        getApp()->getCommands()->commandTriggerLen(text) > 0)
+    {
+        return std::nullopt;
+    }
+
+    return text;
 }
 
 QString translatedMessageLimitError(const ChannelPtr &channel)
@@ -2854,6 +2895,7 @@ void SplitInput::updateEncryptionState()
     const QSignalBlocker blocker(this->ui_.encryptionToggleCheckbox);
     this->ui_.encryptionToggleCheckbox->setChecked(
         channel != nullptr && channelStates.value(channel->getName(), false));
+    this->refreshMessageLength();
 }
 
 void SplitInput::handleToggleEncryption()
@@ -3151,8 +3193,10 @@ bool SplitInput::maybeSendTranslatedMessage(
         {
             messageToSend.prepend(QStringLiteral(". "));
         }
+        const auto toEncrypt = textToEncrypt(messageToSend, channel);
         if (twitchChannel != nullptr &&
-            codepointLength(messageToSend) > messageLimit)
+            (toEncrypt ? encryptedMessageLength(*toEncrypt)
+                       : codepointLength(messageToSend)) > messageLimit)
         {
             channel->addSystemMessage(translatedMessageLimitError(channel));
             return;
@@ -4124,8 +4168,11 @@ void SplitInput::onCursorPositionChanged()
 
 QString SplitInput::currentOutgoingMessageBody() const
 {
-    auto message = this->ui_.textEdit->toPlainText();
+    return this->outgoingMessageBody(this->ui_.textEdit->toPlainText());
+}
 
+QString SplitInput::outgoingMessageBody(QString message) const
+{
     if (this->enableInlineReplying_ && this->replyTarget_ != nullptr)
     {
         message.remove(0, this->replyTarget_->displayName.length() + 1);
@@ -5162,7 +5209,9 @@ void SplitInput::editTextChanged()
     if (this->shouldPreventInput(text))
     {
         this->ui_.textEdit->setPlainText(
-            codepointSlice(text, 0, messageLimit).toString());
+            this->encryptedInputLength(text, false)
+                ? text.first(this->encryptedInputLimit(text, false))
+                : codepointSlice(text, 0, messageLimit).toString());
         this->ui_.textEdit->moveCursor(QTextCursor::EndOfBlock);
         return;
     }
@@ -5188,13 +5237,60 @@ void SplitInput::editTextChanged()
     }
 
     this->updateOutgoingTranslationPreview();
-    const auto textLength = codepointLength(text);
+    this->updateMessageLength(text);
+
+    bool hasReply = false;
+    if (this->enableInlineReplying_)
+    {
+        if (this->replyTarget_ != nullptr)
+        {
+            // Check if the input still starts with @username. If not, don't reply.
+            //
+            // We need to verify that
+            // 1. the @username prefix exists and
+            // 2. if a character exists after the @username, it is a space
+            QString replyPrefix = "@" + this->replyTarget_->displayName;
+            if (!text.startsWith(replyPrefix) ||
+                (text.length() > replyPrefix.length() &&
+                 text.at(replyPrefix.length()) != ' '))
+            {
+                this->clearReplyTarget();
+            }
+        }
+
+        // Show/hide reply label if inline replies are possible
+        hasReply = this->replyTarget_ != nullptr;
+    }
+
+    this->ui_.replyWrapper->setVisible(hasReply);
+    this->ui_.replyLabel->setVisible(hasReply);
+    this->ui_.cancelReplyButton->setVisible(hasReply);
+}
+
+void SplitInput::refreshMessageLength()
+{
+    const auto text = this->ui_.textEdit->toPlainText().trimmed();
+    if (text.isEmpty())
+    {
+        return;
+    }
+
+    this->updateMessageLength(getApp()->getCommands()->execCommand(
+        text, this->messageChannel(), true));
+}
+
+void SplitInput::updateMessageLength(const QString &text)
+{
+    const auto messageLimit =
+        messageLimitForChannel(this->split_->getSelectedChannel());
+    const auto input = this->ui_.textEdit->toPlainText();
+    const auto encryptedLength = this->encryptedInputLength(input, true);
+    const auto textLength = encryptedLength.value_or(codepointLength(text));
 
     QList<QTextEdit::ExtraSelection> selections;
     if (this->enableInlineReplying_ && this->replyTarget_ != nullptr)
     {
         const auto prefix = "@" + this->replyTarget_->displayName;
-        const auto input = this->ui_.textEdit->toPlainText();
         if (input == prefix || input.startsWith(prefix + ' '))
         {
             QTextCursor cursor(this->ui_.textEdit->document());
@@ -5213,10 +5309,17 @@ void SplitInput::editTextChanged()
         QTextCursor cursor = this->ui_.textEdit->textCursor();
         QTextCharFormat format;
 
-        const auto limitPosition = static_cast<int>(
+        auto limitPosition = static_cast<int>(
             textLength > TWITCH_MESSAGE_LIMIT
                 ? codepointSlice(text, 0, TWITCH_MESSAGE_LIMIT).size()
                 : text.length());
+        if (encryptedLength)
+        {
+            limitPosition =
+                static_cast<int>(textLength > messageLimit
+                                     ? this->encryptedInputLimit(input, true)
+                                     : input.length());
+        }
 
         cursor.setPosition(limitPosition, QTextCursor::MoveAnchor);
         cursor.movePosition(QTextCursor::Start, QTextCursor::KeepAnchor);
@@ -5278,35 +5381,12 @@ void SplitInput::editTextChanged()
         labelText = "";
     }
 
+    this->ui_.textEditLength->setToolTip(
+        encryptedLength
+            ? u"Length of the encrypted message that is sent to Twitch"_s
+            : QString{});
     this->ui_.textEditLength->setText(labelText);
     this->updateActionRowCompactness();
-
-    bool hasReply = false;
-    if (this->enableInlineReplying_)
-    {
-        if (this->replyTarget_ != nullptr)
-        {
-            // Check if the input still starts with @username. If not, don't reply.
-            //
-            // We need to verify that
-            // 1. the @username prefix exists and
-            // 2. if a character exists after the @username, it is a space
-            QString replyPrefix = "@" + this->replyTarget_->displayName;
-            if (!text.startsWith(replyPrefix) ||
-                (text.length() > replyPrefix.length() &&
-                 text.at(replyPrefix.length()) != ' '))
-            {
-                this->clearReplyTarget();
-            }
-        }
-
-        // Show/hide reply label if inline replies are possible
-        hasReply = this->replyTarget_ != nullptr;
-    }
-
-    this->ui_.replyWrapper->setVisible(hasReply);
-    this->ui_.replyLabel->setVisible(hasReply);
-    this->ui_.cancelReplyButton->setVisible(hasReply);
 }
 
 void SplitInput::paintEvent(QPaintEvent * /*event*/)
@@ -5527,7 +5607,63 @@ bool SplitInput::shouldPreventInput(const QString &text) const
         return false;
     }
 
-    return codepointLength(text) > messageLimitForChannel(channel);
+    return this->encryptedInputLength(text, false)
+               .value_or(codepointLength(text)) >
+           messageLimitForChannel(channel);
+}
+
+std::optional<qsizetype> SplitInput::encryptedInputLength(
+    const QString &input, bool expandCommands) const
+{
+    const auto channel = this->messageChannel();
+    if (channel == nullptr || !channel->isTwitchChannel())
+    {
+        return std::nullopt;
+    }
+
+    auto message = this->outgoingMessageBody(input).trimmed();
+    if (expandCommands)
+    {
+        message = getApp()->getCommands()->execCommand(message, channel, true);
+    }
+
+    const auto toEncrypt = textToEncrypt(message, channel);
+    if (!toEncrypt)
+    {
+        return std::nullopt;
+    }
+    return toEncrypt->isEmpty() ? 0 : encryptedMessageLength(*toEncrypt);
+}
+
+qsizetype SplitInput::encryptedInputLimit(const QString &input,
+                                          bool expandCommands) const
+{
+    const auto fits = [&](qsizetype length) {
+        return this->encryptedInputLength(input.first(length), expandCommands)
+                   .value_or(0) <= TWITCH_MESSAGE_LIMIT;
+    };
+    if (fits(input.size()))
+    {
+        return input.size();
+    }
+
+    // The encrypted length depends on the UTF-8 size, emoji short codes and
+    // commands, so look for the last position where the message still fits.
+    qsizetype low = 0;
+    qsizetype high = input.size();
+    while (high - low > 1)
+    {
+        const auto mid = low + (high - low) / 2;
+        (fits(mid) ? low : high) = mid;
+    }
+
+    // Don't split surrogate pairs
+    if (low > 0 && input[low].isLowSurrogate() &&
+        input[low - 1].isHighSurrogate())
+    {
+        low--;
+    }
+    return low;
 }
 
 int SplitInput::marginForTheme() const
