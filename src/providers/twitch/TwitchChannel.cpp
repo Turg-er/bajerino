@@ -899,8 +899,8 @@ MessagePtr makeChatWarningMessage(const TwitchChannel &channel,
     const auto text =
         u"Moltorino: You received a warning: \"%1\" Acknowledge"_s.arg(reason);
     const auto timestamp = warning.createdAt.isValid()
-                               ? warning.createdAt.toLocalTime().time()
-                               : QTime::currentTime();
+                               ? warning.createdAt.toLocalTime()
+                               : QDateTime::currentDateTime();
 
     MessageBuilder builder;
     builder.message().id = chatWarningMessageId(warning);

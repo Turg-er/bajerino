@@ -238,7 +238,7 @@ std::pair<MessagePtrMut, HighlightAlert> makeTikTokMessage(
         .emplace<ChannelNameElement>(u'#' + channel->getDisplayName(),
                                      channel->channelAvatar())
         ->setLink({Link::JumpToChannel, u":tiktok:"_s + channel->getName()});
-    builder.emplace<TimestampElement>(builder->timestamp.time());
+    builder.emplace<TimestampElement>(builder->timestamp);
     appendTikTokBadges(builder, event.author);
     if (subscription)
     {

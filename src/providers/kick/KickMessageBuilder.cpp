@@ -543,7 +543,7 @@ KickMessageBuilder::KickMessageBuilder(SystemMessageTag /* tag */,
     : channel_(channel)
 {
     this->appendChannelName();
-    this->emplace<TimestampElement>(time.time());
+    this->emplace<TimestampElement>(time);
     this->message().flags.set(MessageFlag::System);
     this->message().channelName = channel->getName();
     this->message().platform = MessagePlatform::Kick;
@@ -555,7 +555,7 @@ KickMessageBuilder::KickMessageBuilder(KickChannel *channel,
     : channel_(channel)
 {
     this->appendChannelName();
-    this->emplace<TimestampElement>(time.time());
+    this->emplace<TimestampElement>(time);
     this->message().channelName = channel->getName();
     this->message().platform = MessagePlatform::Kick;
     this->message().timestamp = time;
@@ -594,7 +594,7 @@ std::pair<MessagePtrMut, HighlightAlert> KickMessageBuilder::makeChatMessage(
 
     builder.appendChannelName();
 
-    builder.emplace<TimestampElement>(builder->timestamp.time());
+    builder.emplace<TimestampElement>(builder->timestamp);
     builder.emplace<TwitchModerationElement>(true, false, false,
                                              kickChannel->weakFromThis());
 
@@ -835,7 +835,7 @@ std::tuple<MessagePtrMut, MessagePtrMut, HighlightAlert>
         builder->flags.set(MessageFlag::Subscription);
         builder->loginName = username;
 
-        builder.emplace<TimestampElement>(now.time());
+        builder.emplace<TimestampElement>(now);
         builder.appendUsernameAsSender(username);
         QString text;
         parseContent(builder, text, customMessageText);

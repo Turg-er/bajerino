@@ -13,9 +13,9 @@
 
 #include <IrcMessage>
 #include <IrcTagsRef>
+#include <QDateTime>
 #include <QRegularExpression>
 #include <QString>
-#include <QTime>
 #include <QUrl>
 #include <QVariant>
 
@@ -75,7 +75,7 @@ const UrlShortenerResultTag urlShortenerResultMessage{};
 // NOLINTEND(readability-identifier-naming)
 
 MessagePtr makeSystemMessage(const QString &text);
-MessagePtr makeSystemMessage(const QString &text, QTime time);
+MessagePtr makeSystemMessage(const QString &text, const QDateTime &time);
 
 struct HighlightAlert {
     QUrl sound;
@@ -88,7 +88,7 @@ public:
     MessageBuilder();
 
     MessageBuilder(SystemMessageTag, const QString &text,
-                   QTime time = QTime::currentTime());
+                   const QDateTime &time = QDateTime::currentDateTime());
     MessageBuilder(TimeoutMessageTag, const QString &timeoutUser,
                    const QString &sourceUser, const QString &channel,
                    const QString &systemMessageText, uint32_t times,
@@ -250,11 +250,12 @@ public:
 
     static std::pair<MessagePtrMut, HighlightAlert> makeSystemMessageWithUser(
         const QString &text, const QString &loginName,
-        const QString &displayName, const MessageColor &userColor, QTime time,
-        const Communi::IrcMessage &ircMessage, TwitchChannel *channel);
+        const QString &displayName, const MessageColor &userColor,
+        const QDateTime &time, const Communi::IrcMessage &ircMessage,
+        TwitchChannel *channel);
 
     static std::pair<MessagePtrMut, HighlightAlert> makeSubgiftMessage(
-        Communi::TagsRef tags, QTime time, TwitchChannel *channel);
+        Communi::TagsRef tags, const QDateTime &time, TwitchChannel *channel);
 
     static MessagePtrMut makeMissingScopesMessage(const QString &missingScopes);
 

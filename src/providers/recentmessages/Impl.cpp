@@ -12,6 +12,7 @@
 #include "providers/twitch/TwitchBadges.hpp"
 #include "providers/twitch/TwitchChannel.hpp"
 #include "singletons/Settings.hpp"
+#include "util/DisplayTime.hpp"
 #include "util/Helpers.hpp"
 #include "util/MemoryReclaimer.hpp"
 #include "util/VectorMessageSink.hpp"
@@ -172,16 +173,17 @@ public:
             {
                 if (auto receivedTs = message->tags().get("rm-received-ts"))
                 {
-                    const auto msgDate =
-                        QDateTime::fromMSecsSinceEpoch(receivedTs->toLongLong())
-                            .date();
+                    auto msgTime = toDisplayTime(QDateTime::fromMSecsSinceEpoch(
+                        receivedTs->toLongLong()));
+                    const auto msgDate = msgTime.date();
 
                     if (msgDate != channel->lastDate_)
                     {
                         channel->lastDate_ = msgDate;
+                        msgTime.setTime(QTime(0, 0));
                         auto msg = makeSystemMessage(
                             QLocale().toString(msgDate, QLocale::LongFormat),
-                            QTime(0, 0));
+                            msgTime);
                         this->sink_.addMessage(msg, MessageContext::Original);
                     }
                 }

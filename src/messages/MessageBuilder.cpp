@@ -941,7 +941,7 @@ MessagePtr makeSystemMessage(const QString &text)
     return MessageBuilder(systemMessage, text).release();
 }
 
-MessagePtr makeSystemMessage(const QString &text, QTime time)
+MessagePtr makeSystemMessage(const QString &text, const QDateTime &time)
 {
     return MessageBuilder(systemMessage, text, time).release();
 }
@@ -952,7 +952,7 @@ MessageBuilder::MessageBuilder()
 }
 
 MessageBuilder::MessageBuilder(SystemMessageTag, const QString &text,
-                               QTime time)
+                               const QDateTime &time)
     : MessageBuilder()
 {
     this->emplace<TimestampElement>(time);
@@ -981,8 +981,9 @@ MessageBuilder::MessageBuilder(SystemMessageTag, const QString &text,
 std::pair<MessagePtrMut, HighlightAlert>
     MessageBuilder::makeSystemMessageWithUser(
         const QString &text, const QString &loginName,
-        const QString &displayName, const MessageColor &userColor, QTime time,
-        const Communi::IrcMessage &ircMessage, TwitchChannel *channel)
+        const QString &displayName, const MessageColor &userColor,
+        const QDateTime &time, const Communi::IrcMessage &ircMessage,
+        TwitchChannel *channel)
 {
     MessageBuilder builder;
     builder.emplace<TimestampElement>(time);
@@ -1021,7 +1022,7 @@ std::pair<MessagePtrMut, HighlightAlert>
 }
 
 std::pair<MessagePtrMut, HighlightAlert> MessageBuilder::makeSubgiftMessage(
-    Communi::TagsRef tags, QTime time, TwitchChannel *channel)
+    Communi::TagsRef tags, const QDateTime &time, TwitchChannel *channel)
 {
     auto text = parseTagString(tags.getOrEmpty("system-msg"));
 
@@ -1154,7 +1155,7 @@ MessageBuilder::MessageBuilder(TimeoutMessageTag, const QString &timeoutUser,
         usernameText == "You" || timeoutUser == usernameText;
     QString messageText;
 
-    this->emplace<TimestampElement>(time.time());
+    this->emplace<TimestampElement>(time);
     this->emplaceSystemTextAndUpdate(usernameText, messageText)
         ->setLink(
             {Link::UserInfo, timeoutUserIsFirst ? timeoutUser : sourceUser});
@@ -1210,7 +1211,7 @@ MessageBuilder::MessageBuilder(TimeoutMessageTag, const QString &username,
     QString fullText;
     QString text;
 
-    this->emplace<TimestampElement>(time.time());
+    this->emplace<TimestampElement>(time);
     this->emplaceSystemTextAndUpdate(username, fullText)
         ->setLink({Link::UserInfo, username});
 
@@ -1261,7 +1262,7 @@ MessageBuilder::MessageBuilder(LiveUpdatesAddEmoteMessageTag /*unused*/,
     auto text =
         formatUpdatedEmoteList(platform, emoteNames, true, actor.isEmpty());
 
-    this->emplace<TimestampElement>(time.time());
+    this->emplace<TimestampElement>(time);
     if (!actor.isEmpty())
     {
         this->emplace<TextElement>(actor, MessageElementFlag::Username,
@@ -1300,7 +1301,7 @@ MessageBuilder::MessageBuilder(LiveUpdatesRemoveEmoteMessageTag /*unused*/,
     auto text =
         formatUpdatedEmoteList(platform, emoteNames, false, actor.isEmpty());
 
-    this->emplace<TimestampElement>(time.time());
+    this->emplace<TimestampElement>(time);
     if (!actor.isEmpty())
     {
         this->emplace<TextElement>(actor, MessageElementFlag::Username,
@@ -2034,7 +2035,7 @@ MessagePtrMut MessageBuilder::makeClearChatMessage(const QDateTime &now,
                                                    uint32_t count)
 {
     MessageBuilder builder;
-    builder.emplace<TimestampElement>(now.time());
+    builder.emplace<TimestampElement>(now);
     builder->channelName = channelName;
     builder->count = count;
     builder->timestamp = now;
@@ -2282,7 +2283,7 @@ std::pair<MessagePtrMut, HighlightAlert> MessageBuilder::makeIrcMessage(
         builder.parseThread(content, tags, channel, thread, parent);
 
         // add timestamp
-        builder.emplace<TimestampElement>(builder->timestamp.time());
+        builder.emplace<TimestampElement>(builder->timestamp);
 
         const auto badges = tags.getOrEmpty("badges");
         const bool senderIsModerator =
@@ -3011,8 +3012,8 @@ void MessageBuilder::parseMessageTags(Communi::TagsRef tags,
                             MessageElementFlag::Mention,
                         };
 
-                    this->emplace<TimestampElement>(
-                            this->message().timestamp.time(), timestampFlags)
+                    this->emplace<TimestampElement>(this->message().timestamp,
+                                                    timestampFlags)
                         ->exhaustiveFlags = true;
 
                     auto displayName = tags.getOrEmpty("display-name");
@@ -3058,7 +3059,7 @@ void MessageBuilder::parseMessageTags(Communi::TagsRef tags,
             }
 
             this->emplace<TimestampElement>(
-                    this->message().timestamp.time(),
+                    this->message().timestamp,
                     MessageElementFlags{
                         MessageElementFlag::HeaderTimestamp,
                         MessageElementFlag::AnnouncementHeader,
@@ -3105,7 +3106,7 @@ void MessageBuilder::parseMessageTags(Communi::TagsRef tags,
                             MessageElementFlag::Mention,
                         };
 
-            this->emplace<TimestampElement>(this->message().timestamp.time(),
+            this->emplace<TimestampElement>(this->message().timestamp,
                                             timestampFlags)
                 ->exhaustiveFlags = true;
 

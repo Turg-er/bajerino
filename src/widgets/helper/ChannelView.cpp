@@ -56,6 +56,7 @@
 #include "singletons/ThemeVideoDecoder.hpp"
 #include "singletons/WindowManager.hpp"
 #include "util/Clipboard.hpp"
+#include "util/DisplayTime.hpp"
 #include "util/DistanceBetweenPoints.hpp"
 #include "util/Helpers.hpp"
 #include "util/IncognitoBrowser.hpp"
@@ -3591,14 +3592,15 @@ void ChannelView::setChannel(const ChannelPtr &underlyingChannel,
                         this->channel_->prependMessage(message);
                         return;
                     }
-                    if (this->channel_->lastDate_ != QDate::currentDate())
+                    auto now = toDisplayTime(QDateTime::currentDateTime());
+                    if (this->channel_->lastDate_ != now.date())
                     {
                         // Day change message
-                        this->channel_->lastDate_ = QDate::currentDate();
+                        this->channel_->lastDate_ = now.date();
+                        now.setTime(QTime(0, 0));
                         auto msg = makeSystemMessage(
-                            QLocale().toString(QDate::currentDate(),
-                                               QLocale::LongFormat),
-                            QTime(0, 0));
+                            QLocale().toString(now.date(), QLocale::LongFormat),
+                            now);
                         msg->flags.set(MessageFlag::DoNotLog);
                         this->channel_->addMessage(msg,
                                                    MessageContext::Original);
@@ -3685,7 +3687,7 @@ void ChannelView::setChannel(const ChannelPtr &underlyingChannel,
         if (*it && !(*it)->flags.has(MessageFlag::System) &&
             (*it)->timestamp.isValid())
         {
-            this->channel_->lastDate_ = (*it)->timestamp.toLocalTime().date();
+            this->channel_->lastDate_ = toDisplayTime((*it)->timestamp).date();
             break;
         }
     }

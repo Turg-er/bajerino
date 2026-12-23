@@ -412,12 +412,11 @@ MessagePtr parseNoticeMessage(Communi::IrcNoticeMessage *message)
                 .arg(remainingTime.isEmpty() ? "0s" : remainingTime);
 
         return makeSystemMessage(formattedMessage,
-                                 calculateMessageTime(message).time());
+                                 calculateMessageTime(message));
     }
 
     // default case
-    return makeSystemMessage(message->content(),
-                             calculateMessageTime(message).time());
+    return makeSystemMessage(message->content(), calculateMessageTime(message));
 }
 
 bool isWarningAcknowledgeNotice(const QString &text)
@@ -989,7 +988,7 @@ void IrcMessageHandler::parseUserNoticeMessageInto(Communi::IrcMessage *message,
     {
         // subgifts are special because they include two users
         const auto [msg, alert] = MessageBuilder::makeSubgiftMessage(
-            tags, calculateMessageTime(message).time(), channel);
+            tags, calculateMessageTime(message), channel);
 
         addRecordedUserNotice(sink, channel, msg, tags);
         MessageBuilder::triggerHighlights(channel, msg, alert);
@@ -1117,7 +1116,7 @@ void IrcMessageHandler::parseUserNoticeMessageInto(Communi::IrcMessage *message,
 
         auto [msg, alert] = MessageBuilder::makeSystemMessageWithUser(
             parseTagString(messageText), login, displayName, userColor,
-            calculateMessageTime(message).time(), *message, channel);
+            calculateMessageTime(message), *message, channel);
 
         addRecordedUserNotice(sink, channel, msg, tags);
         MessageBuilder::triggerHighlights(channel, msg, alert);

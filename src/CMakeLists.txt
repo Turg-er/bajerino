@@ -861,6 +861,8 @@ set(SOURCE_FILES
         util/DisplayBadge.hpp
         util/Expected.hpp
         util/FilesystemHelpers.hpp
+        util/DisplayTime.cpp
+        util/DisplayTime.hpp
         util/FormatTime.cpp
         util/FormatTime.hpp
         util/FunctionEventFilter.cpp

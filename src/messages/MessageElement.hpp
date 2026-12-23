@@ -13,9 +13,9 @@
 
 #include <magic_enum/magic_enum.hpp>
 #include <pajlada/signals/signalholder.hpp>
+#include <QDateTime>
 #include <QRect>
 #include <QString>
-#include <QTime>
 
 #include <cstdint>
 #include <functional>
@@ -870,20 +870,20 @@ public:
 
     TimestampElement();
     explicit TimestampElement(MessageElementFlags extraFlags);
-    TimestampElement(QTime time_);
-    TimestampElement(QTime time_, MessageElementFlags extraFlags);
+    TimestampElement(QDateTime time_);
+    TimestampElement(QDateTime time_, MessageElementFlags extraFlags);
     /// This is intended only for cloning the element.
-    TimestampElement(TimestampElement::CloneConstructorTag, QTime time_,
+    TimestampElement(TimestampElement::CloneConstructorTag, QDateTime time_,
                      MessageElementFlags flags);
     ~TimestampElement() override = default;
 
     void addToContainer(MessageLayoutContainer &container,
                         const MessageLayoutContext &ctx) override;
 
-    TextElement *formatTime(const QTime &time);
+    TextElement *formatTime(const QDateTime &time);
     MessageElement *setLink(const Link &link) override;
 
-    QTime time() const
+    QDateTime time() const
     {
         return this->time_;
     }
@@ -893,9 +893,10 @@ public:
     std::unique_ptr<MessageElement> clone() const override;
 
 private:
-    QTime time_;
+    QDateTime time_;
     std::unique_ptr<TextElement> element_;
     QString format_;
+    QString timeZone_;
 };
 
 // adds all the custom moderation buttons, adds a variable amount of items

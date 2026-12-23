@@ -17,6 +17,7 @@
 #include "singletons/Settings.hpp"
 #include "singletons/Theme.hpp"
 #include "util/Crypto.hpp"
+#include "util/DisplayTime.hpp"
 #include "util/FormatTime.hpp"
 #include "widgets/buttons/DrawnButton.hpp"
 #include "widgets/buttons/LabelButton.hpp"
@@ -227,7 +228,7 @@ void PinnedMessageWidget::tickProgress()
         timestamp =
             format == u"Relative"
                 ? formatLongFriendlyDuration(this->pinnedAt_, now) + u" ago"
-                : this->pinnedAt_.toLocalTime().toString(format);
+                : toDisplayTime(this->pinnedAt_).toString(format);
     }
     QString remaining = u"Indefinitely"_s;
     if (this->pinEndsAt_.isValid())
@@ -467,8 +468,9 @@ void PinnedMessageWidget::updateFooter()
         u"Sent by %1"_s.arg(pin->sender.formatted(mode).toHtmlEscaped());
     if (getSettings()->showTimestamps)
     {
-        text += u" \u00B7 %1"_s.arg(pin->startsAt.toLocalTime().toString(
-            getSettings()->timestampFormat));
+        text +=
+            u" \u00B7 %1"_s.arg(toDisplayTime(pin->startsAt)
+                                    .toString(getSettings()->timestampFormat));
     }
     this->footerLabel_->setText(text);
 }

@@ -80,8 +80,7 @@ std::unique_ptr<TimestampElement> timestampElementFromTable(
     auto time = tbl.get<std::optional<qint64>>("time");
     if (time)
     {
-        return std::make_unique<TimestampElement>(
-            datetimeFromOffset(*time).time());
+        return std::make_unique<TimestampElement>(datetimeFromOffset(*time));
     }
     return std::make_unique<TimestampElement>();
 }
@@ -700,7 +699,7 @@ void createUserType(sol::table &c2)
         "time", sol::property([](const ElementRef &el) {
             return el.asConst<TimestampElement>().map(
                 [](const TimestampElement &el) {
-                    return QDateTime(QDate::currentDate(), el.time())
+                    return QDateTime(QDate::currentDate(), el.time().time())
                         .toMSecsSinceEpoch();
                 });
         }));

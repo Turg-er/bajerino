@@ -13,6 +13,7 @@
 #include "singletons/Resources.hpp"
 #include "singletons/Settings.hpp"
 #include "singletons/StreamerMode.hpp"
+#include "util/DisplayTime.hpp"
 #include "util/Helpers.hpp"
 #include "util/QCompareTransparent.hpp"
 
@@ -388,7 +389,7 @@ EventSubMessageBuilder::EventSubMessageBuilder(TwitchChannel *channel,
                                                const QDateTime &time)
     : channel(channel)
 {
-    this->emplace<TimestampElement>(time.time());
+    this->emplace<TimestampElement>(time);
     this->message().flags.set(MessageFlag::System, MessageFlag::EventSub);
     this->message().timestamp = time;
 }
@@ -893,7 +894,7 @@ std::pair<MessagePtr, HighlightAlert> makeAutomodHoldMessage(
         .emplace<ChannelNameElement>(u'#' + event.broadcasterUserLogin.qt(),
                                      channel->channelAvatar())
         ->setLink({Link::JumpToChannel, event.broadcasterUserLogin.qt()});
-    builder.emplace<TimestampElement>(time.time());
+    builder.emplace<TimestampElement>(time);
     builder.emplace<TwitchModerationElement>(true, false, false,
                                              channel->weakFromThis());
     builder->loginName = event.userLogin.qt();
@@ -1102,7 +1103,7 @@ MessagePtr makeAutoModReviewMessage(TwitchChannel *channel,
                     MessageColor::Link)
                 ->setLink({Link::JumpToChannel, item.broadcasterLogin});
         }
-        builder.emplace<TimestampElement>(item.receivedAt.time());
+        builder.emplace<TimestampElement>(item.receivedAt);
         builder.emplace<BadgeElement>(
             makeAutoModBadge(), MessageElementFlag::BadgeChannelAuthority);
         builder
@@ -1267,7 +1268,7 @@ MessagePtr makeAutoModReviewMessage(TwitchChannel *channel,
                                          FontStyle::ChatSmall);
         }
         builder.emplace<LinebreakElement>(metadataTextFlags);
-        builder.emplace<TimestampElement>(item.receivedAt.time());
+        builder.emplace<TimestampElement>(item.receivedAt);
     }
     else
     {
@@ -1279,7 +1280,7 @@ MessagePtr makeAutoModReviewMessage(TwitchChannel *channel,
             builder.emplace<LinebreakElement>(metadataTextFlags);
         }
 
-        builder.emplace<TimestampElement>(item.receivedAt.time());
+        builder.emplace<TimestampElement>(item.receivedAt);
     }
     const auto displayName = localizedDisplayName(item);
     builder
@@ -1310,8 +1311,8 @@ MessagePtr makeAutoModReviewMessage(TwitchChannel *channel,
             {
                 builder.emplace<TextElement>(
                     context.receivedAt.isValid()
-                        ? context.receivedAt.time().toString(
-                              QStringLiteral("HH:mm"))
+                        ? toDisplayTime(context.receivedAt)
+                              .toString(QStringLiteral("HH:mm"))
                         : QStringLiteral("Earlier"),
                     expandedFlags, MessageColor::System);
             }
@@ -1549,7 +1550,7 @@ std::pair<MessagePtr, HighlightAlert> makeSuspiciousUserMessage(
         .emplace<ChannelNameElement>(u'#' + event.broadcasterUserLogin.qt(),
                                      channel->channelAvatar())
         ->setLink({Link::JumpToChannel, event.broadcasterUserLogin.qt()});
-    builder.emplace<TimestampElement>(time.time());
+    builder.emplace<TimestampElement>(time);
     builder.emplace<TwitchModerationElement>();
 
     // sender username

@@ -462,7 +462,7 @@ std::pair<MessagePtrMut, HighlightAlert> YouTubeMessageBuilder::makeChatMessage(
     channel->setObservedSelfRole(source.author);
 
     builder.appendChannelName();
-    builder.emplace<TimestampElement>(builder->timestamp.time());
+    builder.emplace<TimestampElement>(builder->timestamp);
     if (!source.id.isEmpty() && !source.author.channelId.isEmpty())
     {
         const bool targetIsOwner = source.author.isOwner;
@@ -568,7 +568,7 @@ MessagePtrMut YouTubeMessageBuilder::makeSystemEvent(
     YouTubeMessageBuilder builder(channel, messageTime(source), true);
     builder.setCommonFields(source);
     builder.appendChannelName();
-    builder.emplace<TimestampElement>(builder->timestamp.time());
+    builder.emplace<TimestampElement>(builder->timestamp);
     rememberAuthor(channel->getName(), source.id, source.author);
 
     QString text;

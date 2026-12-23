@@ -5,6 +5,7 @@
 #include "singletons/Settings.hpp"
 #include "singletons/Theme.hpp"
 #include "util/Clipboard.hpp"
+#include "util/DisplayTime.hpp"
 #include "util/IncognitoBrowser.hpp"
 #include "widgets/Label.hpp"
 
@@ -43,14 +44,14 @@ namespace {
 
 QString timestampText(const QDateTime &timestamp)
 {
-    return timestamp.toLocalTime().toString(
+    return toDisplayTime(timestamp).toString(
         QStringLiteral("yyyy-MM-dd HH:mm:ss t"));
 }
 
 QString formattedDate(const QDateTime &timestamp, const QString &style,
                       bool allHistory)
 {
-    const auto date = timestamp.toLocalTime().date();
+    const auto date = toDisplayTime(timestamp).date();
     if (style == QLatin1String("iso"))
     {
         return date.toString(Qt::ISODate);
@@ -77,7 +78,7 @@ QString formattedDate(const QDateTime &timestamp, const QString &style,
 
 QString formattedTime(const QDateTime &timestamp, const QString &style)
 {
-    const auto time = timestamp.toLocalTime().time();
+    const auto time = toDisplayTime(timestamp).time();
     if (style == QLatin1String("24h-second"))
     {
         return time.toString(QStringLiteral("HH:mm:ss"));
@@ -195,10 +196,10 @@ public:
                 return message.timestamp;
             case StartsDay:
                 return index.row() > 0 &&
-                       this->messages_->at(index.row() - 1)
-                               ->timestamp.toLocalTime()
+                       toDisplayTime(
+                           this->messages_->at(index.row() - 1)->timestamp)
                                .date() !=
-                           message.timestamp.toLocalTime().date();
+                           toDisplayTime(message.timestamp).date();
             case Qt::ToolTipRole:
                 return QStringLiteral("%1\n%2").arg(
                     timestampText(message.timestamp), message.text);

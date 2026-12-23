@@ -252,6 +252,8 @@ public:
         "/appearance/messages/hideMessageTimestampsWhenLive", false};
     QStringSetting timestampFormat = {"/appearance/messages/timestampFormat",
                                       "h:mm"};
+    /// IANA ID of the time zone used to show times (empty = system's)
+    QStringSetting timeZone = {"/appearance/timeZone", ""};
     BoolSetting showLastMessageIndicator = {
         "/appearance/messages/showLastMessageIndicator", false};
     EnumSetting<LastMessageLineStyle> lastMessagePattern = {

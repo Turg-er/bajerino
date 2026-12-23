@@ -5,6 +5,7 @@
 #include "singletons/Fonts.hpp"
 #include "singletons/Settings.hpp"
 #include "singletons/Theme.hpp"
+#include "util/DisplayTime.hpp"
 #include "util/IncognitoBrowser.hpp"
 #include "widgets/dialogs/DialogLinkText.hpp"
 #include "widgets/dialogs/MoltorinoDialogTheme.hpp"
@@ -66,7 +67,7 @@ QString commentDateText(const QString &value)
 {
     const auto date = commentDate(value);
     return date.isValid()
-               ? QLocale().toString(date.toLocalTime(), QLocale::ShortFormat)
+               ? QLocale().toString(toDisplayTime(date), QLocale::ShortFormat)
                : QStringLiteral("Unknown time");
 }
 
