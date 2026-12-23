@@ -18,6 +18,7 @@ NetworkRequest request(const QString &token, const char *query,
                        const QJsonObject &variables, const QObject *caller)
 {
     return NetworkRequest("https://gql.twitch.tv/gql", NetworkRequestType::Post)
+        .useProxy()
         .header("Client-ID", twitchgql::detail::tvClientId())
         .header("Authorization", "OAuth " + token)
         .json(QJsonObject{{"query", query}, {"variables", variables}})

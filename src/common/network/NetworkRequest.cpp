@@ -22,6 +22,18 @@ namespace chatterino {
 
 namespace network::detail {
 
+bool isTwitchUrl(const QUrl &url)
+{
+    const auto host = url.host().toLower();
+    return host == u"twitch.tv" || host.endsWith(u".twitch.tv");
+}
+
+bool needsTwitchProxy(const QNetworkRequest &request, bool authedOnly)
+{
+    return isTwitchUrl(request.url()) &&
+           (!authedOnly || request.hasRawHeader("Authorization"));
+}
+
 bool needsTwitchCdnHttp1(const QUrl &url, const QVersionNumber &qtVersion)
 {
     const bool affectedQt =

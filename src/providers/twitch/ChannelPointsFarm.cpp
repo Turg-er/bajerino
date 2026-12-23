@@ -37,6 +37,15 @@ namespace {
 constexpr int TICK_INTERVAL_MS = 58 * 1000;
 // Re-scrape a channel's spade URL at most this often; it rarely changes.
 constexpr qint64 SPADE_TTL_SECONDS = 6LL * 60 * 60;
+constexpr int REQUEST_TIMEOUT_MS = 10 * 1000;
+
+bool isTwitchUrl(const QUrl &url)
+{
+    const auto host = url.host().toLower();
+    return url.scheme() == u"https" && url.userInfo().isEmpty() &&
+           (host == u"twitch.tv" || host.endsWith(u".twitch.tv") ||
+            host.endsWith(u".ttvnw.net"));
+}
 
 }  // namespace
 
@@ -274,6 +283,7 @@ void ChannelPointsFarm::ensureSpadeUrl(
     entry.fetching = true;
 
     NetworkRequest("https://www.twitch.tv/" + login)
+        .timeout(REQUEST_TIMEOUT_MS)
         .onSuccess([this, login, onResolved](const NetworkResult &result) {
             const auto body = QString::fromUtf8(result.getData());
             static const QRegularExpression settingsRe(
@@ -288,6 +298,7 @@ void ChannelPointsFarm::ensureSpadeUrl(
             }
 
             NetworkRequest(settingsMatch.captured(1))
+                .timeout(REQUEST_TIMEOUT_MS)
                 .onSuccess(
                     [this, login, onResolved](const NetworkResult &result2) {
                         const auto js = QString::fromUtf8(result2.getData());
@@ -302,7 +313,10 @@ void ChannelPointsFarm::ensureSpadeUrl(
                         }
                         auto &cached = *cachedIt;
                         cached.fetching = false;
-                        if (!spadeMatch.hasMatch())
+                        // Watch events include the OAuth token, so only send
+                        // them to Twitch.
+                        if (!spadeMatch.hasMatch() ||
+                            !isTwitchUrl(QUrl(spadeMatch.captured(1))))
                         {
                             qCDebug(chatterinoTwitch)
                                 << "[PointsFarm] Could not find spade URL for"
@@ -359,7 +373,7 @@ void ChannelPointsFarm::postMinuteWatched(const WatchTarget &target,
 
     NetworkRequest(spadeUrl.toStdString(), NetworkRequestType::Post)
         .useProxy()
-        .timeout(10 * 1000)
+        .timeout(REQUEST_TIMEOUT_MS)
         .header("Content-Type", "application/x-www-form-urlencoded")
         .header("Authorization", "OAuth " + token)
         .payload(body)
