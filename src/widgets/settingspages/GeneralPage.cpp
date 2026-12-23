@@ -152,6 +152,26 @@ void GeneralPage::initLayout(GeneralPageView &layout)
         ->addKeywords({"bajerino", "encryption icon"})
         ->addTo(layout);
 
+    QStringList timeZones{"System default"};
+    for (const auto &id : QTimeZone::availableTimeZoneIds())
+    {
+        timeZones.append(QString::fromUtf8(id));
+    }
+    auto *timeZoneDropdown = layout.addDropdown<QString>(
+        "Time zone", timeZones, s.timeZone,
+        [timeZones](const auto &id) {
+            // The system's time zone is used if it's empty or unknown
+            return std::max(0, static_cast<int>(timeZones.indexOf(id)));
+        },
+        [](const auto &args) {
+            return args.index == 0 ? QString() : args.value;
+        },
+        true, "The time zone used to show times. Doesn't affect log files.");
+    timeZoneDropdown->setInsertPolicy(QComboBox::NoInsert);
+    timeZoneDropdown->completer()->setCompletionMode(
+        QCompleter::PopupCompletion);
+    timeZoneDropdown->completer()->setFilterMode(Qt::MatchContains);
+
     SettingWidget::checkbox("Big 3 Noticer", s.big3Noticer)
         ->addKeywords({"bajerino", "big 3", "noticing"})
         ->addTo(layout);
@@ -667,26 +687,6 @@ void GeneralPage::initLayout(GeneralPageView &layout)
         },
         true, "a = am/pm, zzz = milliseconds");
     timestampFormatDropdown->completer()->setCaseSensitivity(Qt::CaseSensitive);
-
-    QStringList timeZones{"System default"};
-    for (const auto &id : QTimeZone::availableTimeZoneIds())
-    {
-        timeZones.append(QString::fromUtf8(id));
-    }
-    auto *timeZoneDropdown = layout.addDropdown<QString>(
-        "Time zone", timeZones, s.timeZone,
-        [timeZones](const auto &id) {
-            // The system's time zone is used if it's empty or unknown
-            return std::max(0, static_cast<int>(timeZones.indexOf(id)));
-        },
-        [](const auto &args) {
-            return args.index == 0 ? QString() : args.value;
-        },
-        true, "The time zone used to show times. Doesn't affect log files.");
-    timeZoneDropdown->setInsertPolicy(QComboBox::NoInsert);
-    timeZoneDropdown->completer()->setCompletionMode(
-        QCompleter::PopupCompletion);
-    timeZoneDropdown->completer()->setFilterMode(Qt::MatchContains);
 
     SettingWidget::checkbox("Show header timestamps", s.showHeaderTimestamps)
         ->addTo(layout);
