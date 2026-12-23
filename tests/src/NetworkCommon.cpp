@@ -4,6 +4,7 @@
 
 #include "common/network/NetworkCommon.hpp"
 
+#include "common/network/NetworkPrivate.hpp"
 #include "Test.hpp"
 
 using namespace chatterino;
@@ -60,4 +61,38 @@ TEST(NetworkCommon, parseHeaderListBadPair)
 
     ASSERT_EQ(expected, actual);
     ASSERT_EQ(1, actual.size());
+}
+
+TEST(NetworkCommon, IsTwitchUrl)
+{
+    using network::detail::isTwitchUrl;
+
+    EXPECT_TRUE(isTwitchUrl(QUrl("https://twitch.tv/forsen")));
+    EXPECT_TRUE(isTwitchUrl(QUrl("https://gql.twitch.tv/gql")));
+    EXPECT_TRUE(isTwitchUrl(QUrl("https://API.Twitch.TV/helix/users")));
+    EXPECT_FALSE(isTwitchUrl(QUrl("https://static-cdn.jtvnw.net/a.png")));
+    EXPECT_FALSE(isTwitchUrl(QUrl("https://nottwitch.tv/")));
+    EXPECT_FALSE(isTwitchUrl(QUrl("https://twitch.tv.example.com/")));
+    EXPECT_FALSE(isTwitchUrl(QUrl("https://7tv.io/v3/users/twitch/1")));
+}
+
+TEST(NetworkCommon, NeedsTwitchProxy)
+{
+    using network::detail::needsTwitchProxy;
+
+    QNetworkRequest anonymous{QUrl("https://www.twitch.tv/forsen")};
+    QNetworkRequest authed{QUrl("https://gql.twitch.tv/gql")};
+    authed.setRawHeader("Authorization", "OAuth token");
+    QNetworkRequest thirdParty{QUrl("https://7tv.io/v3/gql")};
+    thirdParty.setRawHeader("Authorization", "Bearer token");
+
+    // BAJERINO_PROXY_TWITCH
+    EXPECT_TRUE(needsTwitchProxy(anonymous, false));
+    EXPECT_TRUE(needsTwitchProxy(authed, false));
+    EXPECT_FALSE(needsTwitchProxy(thirdParty, false));
+
+    // BAJERINO_PROXY_TWITCH_AUTHED_ONLY
+    EXPECT_FALSE(needsTwitchProxy(anonymous, true));
+    EXPECT_TRUE(needsTwitchProxy(authed, true));
+    EXPECT_FALSE(needsTwitchProxy(thirdParty, true));
 }

@@ -30,8 +30,8 @@ void NetworkManager::init()
 
     // In a selective proxying mode no global application proxy is set, so the
     // default manager is pinned to NoProxy and a separate proxied manager
-    // carries the proxy for requests that opt in via NetworkRequest::useProxy
-    // (the Twitch HTTP API). In global mode all requests use the default
+    // carries the proxy for requests to twitch.tv (see needsTwitchProxy) and requests that opt in
+    // via NetworkRequest::useProxy. In global mode all requests use the default
     // manager, which honors the application proxy.
     const bool selectiveProxy = env.proxyTwitchAuthedOnly || env.proxyTwitch;
 

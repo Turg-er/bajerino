@@ -6,6 +6,7 @@
 
 #include "Application.hpp"
 #include "common/DiagnosticPrivacy.hpp"
+#include "common/Env.hpp"
 #include "common/network/NetworkManager.hpp"
 #include "common/network/NetworkPrivate.hpp"
 #include "common/network/NetworkResult.hpp"
@@ -159,7 +160,11 @@ QNetworkReply *NetworkTask::createReply()
     const auto &data = this->data_;
     auto &request = data->request;
     auto *accessManager = NetworkManager::accessManager;
-    if (data->useProxy && NetworkManager::proxiedAccessManager)
+    // Proxy requests to Twitch according to the proxy mode, even if they didn't
+    // opt in. Otherwise, a forgotten `useProxy()` leaks the user's IP.
+    if (NetworkManager::proxiedAccessManager &&
+        (data->useProxy || network::detail::needsTwitchProxy(
+                               request, Env::get().proxyTwitchAuthedOnly)))
     {
         accessManager = NetworkManager::proxiedAccessManager;
     }

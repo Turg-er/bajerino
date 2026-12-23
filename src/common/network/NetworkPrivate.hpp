@@ -24,8 +24,17 @@ namespace chatterino {
 class NetworkResult;
 
 namespace network::detail {
+/// Returns true for Twitch's website and APIs, but not for its image CDNs.
+bool isTwitchUrl(const QUrl &url);
+
+/// Returns true if a request must use the proxy in a selective proxy mode.
+///
+/// BAJERINO_PROXY_TWITCH_AUTHED_ONLY only covers requests to Twitch which
+/// include a token. BAJERINO_PROXY_TWITCH covers all requests to Twitch.
+bool needsTwitchProxy(const QNetworkRequest &request, bool authedOnly);
+
 bool needsTwitchCdnHttp1(const QUrl &url, const QVersionNumber &qtVersion);
-}
+}  // namespace network::detail
 
 class NetworkRequester : public QObject
 {
