@@ -22,12 +22,15 @@ function(_moltorino_fetch_keychain)
         ${keychain_options}
     )
     FetchContent_MakeAvailable(keychain)
-    if(CMAKE_CXX_COMPILER_ID STREQUAL "Clang" AND
-       CMAKE_CXX_COMPILER_FRONTEND_VARIANT STREQUAL "MSVC")
-        # Keychain selects GNU warning flags for clang-cl, which rejects
-        # -pedantic. Use the same options as its MSVC build instead.
-        set_property(TARGET keychain PROPERTY COMPILE_OPTIONS /W2 /WX)
-    endif()
+    # Keychain treats warnings as errors, so any new compiler could break our
+    # build. It also selects GNU warning flags for clang-cl, which rejects
+    # -pedantic. We don't need its warnings, so drop all of these options.
+    set_property(TARGET keychain PROPERTY COMPILE_OPTIONS "")
+    # Keychain caches its pkg-config result in GLIB2_LIBRARIES. FindGLIB2 (used by
+    # static builds of Qt) uses the same variable, but expects a path. Without
+    # this, linking fails after CMake runs a second time.
+    unset(GLIB2_LIBRARIES CACHE)
+    unset(__pkg_config_checked_GLIB2 CACHE)
     add_library(keychain::keychain ALIAS keychain)
     configure_file("${keychain_SOURCE_DIR}/LICENSE"
         "${BAJERINO_LICENSES_DIR}/keychain.txt" COPYONLY)
