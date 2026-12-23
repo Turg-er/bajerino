@@ -889,6 +889,11 @@ void GeneralPage::initLayout(GeneralPageView &layout)
         ->setTooltip("Prevent potentially explicit avatars from showing.")
         ->addTo(layout);
 
+    SettingWidget::checkbox("Hide usercard banners",
+                            s.streamerModeHideUsercardBanners)
+        ->setTooltip("Prevent potentially explicit banners from showing.")
+        ->addTo(layout);
+
     SettingWidget::checkbox("Hide link thumbnails",
                             s.streamerModeHideLinkThumbnails)
         ->setTooltip("Prevent potentially explicit thumbnails from showing "
@@ -1402,6 +1407,15 @@ void GeneralPage::initLayout(GeneralPageView &layout)
     SettingWidget::checkbox("JilChat", s.showBadgesJilChat)
         ->addKeywords({"jilchat", "jil"})
         ->setTooltip("Badges from JilChat. Nothing is requested from JilChat "
+                     "while this is off.")
+        ->addTo(layout);
+    SettingWidget::checkbox("Bluzyrino", s.showBadgesBluzyrino)
+        ->setTooltip("Applies to everyone's badges on this device. Manage your "
+                     "own badge visibility in Vanity.")
+        ->addTo(layout);
+    SettingWidget::checkbox("Wydios", s.showBadgesWydios)
+        ->addKeywords({"wydios", "wy"})
+        ->setTooltip("Badges from Wydios. Nothing is requested from Wydios "
                      "while this is off.")
         ->addTo(layout);
     SettingWidget::checkbox("Moltorino", s.showBadgesMoltorino)

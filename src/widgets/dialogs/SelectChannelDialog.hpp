@@ -41,7 +41,7 @@ namespace chatterino {
 
 class EditableModelView;
 class IndirectChannel;
-class SizedNotebook;
+class ActivityPage;
 class Channel;
 class SizedNotebook;
 using ChannelPtr = std::shared_ptr<Channel>;
@@ -53,6 +53,7 @@ public:
 
     void setSelectedChannel(std::optional<IndirectChannel> channel_);
     IndirectChannel getSelectedChannel() const;
+    void suggestActivitySource(const ChannelPtr &channel);
     void setAutoModChannelFilter(QString channel);
     QString getAutoModChannelFilter() const;
     bool hasSeletedChannel() const;
@@ -94,6 +95,8 @@ private:
 
         detail::AutoCheckedRadioButton *live;
         QLabel *liveLabel;
+
+        ActivityPage *activityPage;
 
         detail::AutoCheckedRadioButton *automod;
         QLabel *automodLabel;

@@ -6,6 +6,8 @@
 #include "controllers/recording/ChatRecordingMessage.hpp"
 #include "messages/Message.hpp"
 #include "messages/MessageBuilder.hpp"
+#include "providers/twitch/ActivityChannel.hpp"
+#include "providers/twitch/ActivityFeed.hpp"
 #include "providers/twitch/TwitchIrcServer.hpp"
 #include "providers/youtube/YouTubeAccount.hpp"
 #include "providers/youtube/YouTubeAccountManager.hpp"
@@ -495,7 +497,8 @@ void YouTubeChannel::beginResolving()
         return;
     }
     this->initialResolutionNoticeShown_ = true;
-    this->addSystemMessage(u"connecting to YouTube"_s);
+    this->addSystemMessage(u"connecting to YouTube"_s,
+                           MessageFlag::ConnectionNotice);
 }
 
 void YouTubeChannel::applyResolved(const YouTubeResolvedChannel &resolved)
@@ -739,6 +742,10 @@ void YouTubeChannel::receiveMessages(
         }
         getApp()->getTwitch()->getMentionsChannel()->replaceMessage(existing,
                                                                     message);
+        for (const auto &feed : activityfeed::Feed::liveFeeds())
+        {
+            feed->replaceYouTubeEvent(this->liveChatID_, existing->id, message);
+        }
     };
 
     for (const auto &source : messages)
@@ -983,6 +990,14 @@ void YouTubeChannel::receiveMessages(
             replaceVisible(existing, message, source);
             continue;
         }
+        if (!existing && (source.replacesExisting ||
+                          source.kind == YouTubeMessageKind::Tombstone))
+        {
+            for (const auto &feed : activityfeed::Feed::liveFeeds())
+            {
+                feed->replaceYouTubeEvent(this->liveChatID_, lookupID, message);
+            }
+        }
         if (source.kind == YouTubeMessageKind::Tombstone &&
             staged != stagedIndexByID.end())
         {
@@ -1086,6 +1101,33 @@ void YouTubeChannel::receiveMessages(
             getApp()->getTwitch()->getMentionsChannel()->addMessage(
                 message, MessageContext::Original);
         }
+        if (!historical)
+        {
+            switch (source.kind)
+            {
+                case YouTubeMessageKind::SuperChat:
+                    activityfeed::addPlatformEvent(
+                        *this, message, activityfeed::EventType::Paid,
+                        source.paidAmount());
+                    break;
+                case YouTubeMessageKind::NewMembership:
+                case YouTubeMessageKind::MembershipMilestone:
+                    activityfeed::addPlatformEvent(
+                        *this, message, activityfeed::EventType::Sub);
+                    break;
+                case YouTubeMessageKind::MembershipGift:
+                    activityfeed::addPlatformEvent(
+                        *this, message, activityfeed::EventType::GiftSub);
+                    break;
+                case YouTubeMessageKind::Gift:
+                    // no Jewels value, so the minimum amount doesn't apply
+                    activityfeed::addPlatformEvent(
+                        *this, message, activityfeed::EventType::Paid);
+                    break;
+                default:
+                    break;
+            }
+        }
         if (historical)
         {
             const auto index = history.size();
@@ -1168,13 +1210,15 @@ void YouTubeChannel::setConnectionState(bool connected, const QString &detail)
         this->offlineNoticeShown_ = false;
         this->addSystemMessage(this->everConnected_
                                    ? u"reconnected to YouTube"_s
-                                   : u"connected to YouTube"_s);
+                                   : u"connected to YouTube"_s,
+                               MessageFlag::ConnectionNotice);
         this->everConnected_ = true;
     }
     else if (wasConnected)
     {
         (void)detail;
-        this->addSystemMessage(u"disconnected from YouTube, reconnecting"_s);
+        this->addSystemMessage(u"disconnected from YouTube, reconnecting"_s,
+                               MessageFlag::ConnectionNotice);
     }
 }
 

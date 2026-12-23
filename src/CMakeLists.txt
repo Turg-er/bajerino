@@ -521,6 +521,9 @@ set(SOURCE_FILES
         providers/jilchat/JilChatBadges.cpp
         providers/jilchat/JilChatBadges.hpp
 
+        providers/wydios/WydiosBadges.cpp
+        providers/wydios/WydiosBadges.hpp
+
         providers/kick/KickAccount.cpp
         providers/kick/KickAccount.hpp
         providers/kick/KickAccountManager.cpp
@@ -665,6 +668,10 @@ set(SOURCE_FILES
         providers/seventv/eventapi/Subscription.cpp
         providers/seventv/eventapi/Subscription.hpp
 
+        providers/twitch/ActivityChannel.cpp
+        providers/twitch/ActivityChannel.hpp
+        providers/twitch/ActivityFeed.cpp
+        providers/twitch/ActivityFeed.hpp
         providers/twitch/ChannelManagement.cpp
         providers/twitch/ChannelManagement.hpp
         providers/twitch/ChannelPointReward.cpp
@@ -789,6 +796,8 @@ set(SOURCE_FILES
         singletons/Fonts.hpp
         singletons/ImageUploader.cpp
         singletons/ImageUploader.hpp
+        singletons/UrlShortener.cpp
+        singletons/UrlShortener.hpp
         singletons/Logging.cpp
         singletons/Logging.hpp
         singletons/NativeMessaging.cpp
@@ -864,6 +873,8 @@ set(SOURCE_FILES
         util/HttpServer.hpp
         util/ImageUploader.cpp
         util/ImageUploader.hpp
+        util/UrlShortener.cpp
+        util/UrlShortener.hpp
         util/IncognitoBrowser.cpp
         util/IncognitoBrowser.hpp
         util/IpcQueue.cpp
@@ -1058,6 +1069,8 @@ set(SOURCE_FILES
         widgets/dialogs/RestoreBackupsDialog.hpp
         widgets/dialogs/RewardRequestQueueDialog.cpp
         widgets/dialogs/RewardRequestQueueDialog.hpp
+        widgets/dialogs/ActivityPage.cpp
+        widgets/dialogs/ActivityPage.hpp
         widgets/dialogs/SelectChannelDialog.cpp
         widgets/dialogs/SelectChannelDialog.hpp
         widgets/dialogs/SelectChannelFiltersDialog.cpp

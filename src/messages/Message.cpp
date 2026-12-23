@@ -131,6 +131,7 @@ std::shared_ptr<Message> Message::clone() const
     cloned->channelName = this->channelName;
     cloned->usernameColor = this->usernameColor;
     cloned->timestamp = this->timestamp;
+    cloned->createdAt = this->createdAt;
     cloned->twitchBadges = this->twitchBadges;
     if (this->sharedChatSourceBadges)
     {
@@ -298,6 +299,21 @@ bool Message::usesTwitchGigantifyPresentation() const
 {
     return this->flags.has(MessageFlag::GigantifiedEmote) &&
            getSettings()->enableGigantifyEmotes;
+}
+
+bool Message::isConnectionMessage() const
+{
+    return this->flags.hasAny({
+        MessageFlag::ConnectedMessage,
+        MessageFlag::DisconnectedMessage,
+        MessageFlag::ConnectionNotice,
+    });
+}
+
+std::chrono::milliseconds Message::age() const
+{
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now() - this->createdAt);
 }
 
 Message::ClientDetectionStatus Message::classifyClientNonce(

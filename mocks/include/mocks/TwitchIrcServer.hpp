@@ -27,6 +27,7 @@ public:
         , mentionsChannel(std::shared_ptr<Channel>(new MockChannel("forsen3")))
         , liveChannel(std::shared_ptr<Channel>(new MockChannel("forsen")))
         , automodChannel(std::shared_ptr<Channel>(new MockChannel("forsen2")))
+        , activityChannel(std::shared_ptr<Channel>(new MockChannel("forsen4")))
     {
     }
 
@@ -166,8 +167,8 @@ public:
         return Channel::getEmpty();
     }
 
-    void dropSeventvChannel(const QString &userID,
-                            const QString &emoteSetID) override
+    void dropSeventvChannel(const QString &userID, const QString &emoteSetID,
+                            const QString &roomID = {}) override
     {
         //
     }
@@ -223,12 +224,18 @@ public:
         return false;
     }
 
+    ChannelPtr getActivityChannel() const override
+    {
+        return this->activityChannel;
+    }
+
     ChannelPtr watchingChannelInner;
     IndirectChannel watchingChannel;
     ChannelPtr whispersChannel;
     ChannelPtr mentionsChannel;
     ChannelPtr liveChannel;
     ChannelPtr automodChannel;
+    ChannelPtr activityChannel;
     QString lastUserThatWhisperedMe{"forsen"};
 
     std::unordered_map<QString, std::weak_ptr<Channel>> mockChannels;

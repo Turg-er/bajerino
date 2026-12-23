@@ -197,6 +197,17 @@ bool MessageLayout::layoutImpl(const MessageLayoutContext &ctx,
     layoutRequired |= this->flags.has(MessageLayoutFlag::RequiresLayout);
     this->flags.unset(MessageLayoutFlag::RequiresLayout);
 
+    const int connectionMessageDelay =
+        getSettings()->hideConnectionMessagesAfter;
+    const bool hideConnectionMessage =
+        this->connectionMessageExpired(connectionMessageDelay);
+    if (this->connectionMessageHidden_ != hideConnectionMessage)
+    {
+        this->connectionMessageHidden_ = hideConnectionMessage;
+        this->flags.set(MessageLayoutFlag::RequiresBufferUpdate);
+        layoutRequired = true;
+    }
+
     bool scaleChanged = this->scale_ != ctx.scale ||
                         this->imageScale_ != ctx.imageScale ||
                         this->emoteScale_ != ctx.emoteScale ||
@@ -313,6 +324,11 @@ void MessageLayout::actuallyLayout(const MessageLayoutContext &ctx)
             continue;
         }
 
+        if (this->connectionMessageHidden_)
+        {
+            continue;
+        }
+
         if (hideBlockedTermAutomodMessages &&
             this->message_->flags.has(MessageFlag::AutoModBlockedTerm))
         {
@@ -390,6 +406,16 @@ void MessageLayout::actuallyLayout(const MessageLayoutContext &ctx)
     {
         this->flags.set(MessageLayoutFlag::Collapsed);
     }
+}
+
+bool MessageLayout::connectionMessageExpired(int delay) const
+{
+    if (delay < 0 || !this->message_->isConnectionMessage())
+    {
+        return false;
+    }
+
+    return this->message_->age() >= std::chrono::seconds{delay};
 }
 
 // Painting

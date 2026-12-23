@@ -15,6 +15,7 @@
 #include <QString>
 #include <QUuid>
 
+#include <memory>
 #include <optional>
 #include <variant>
 #include <vector>
@@ -38,6 +39,7 @@ class IndirectChannel;
  **/
 
 class IndirectChannel;
+class Channel;
 
 // from widgets/Window.hpp
 enum class WindowType;
@@ -68,6 +70,8 @@ struct SplitDescriptor {
     bool moderationMode_{false};
 
     QString autoModChannelFilter_;
+    QJsonObject activity;
+    std::weak_ptr<Channel> copySource;
 
     std::optional<bool> spellCheckOverride;
 

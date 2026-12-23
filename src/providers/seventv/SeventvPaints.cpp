@@ -479,6 +479,16 @@ void SeventvPaints::enqueuePaintBatch(std::vector<PaintBatchItem> paints,
         {
             this->pendingPaintBatches_.push_front(std::move(request));
         }
+        else if (!this->pendingPaintBatches_.empty() &&
+                 this->pendingPaintBatches_.back().retry == retry &&
+                 this->pendingPaintBatches_.back().paints.size() +
+                         request.paints.size() <=
+                     (retry ? 10 : 50))
+        {
+            auto &queued = this->pendingPaintBatches_.back().paints;
+            queued.insert(queued.end(), request.paints.begin(),
+                          request.paints.end());
+        }
         else
         {
             this->pendingPaintBatches_.push_back(std::move(request));
@@ -575,9 +585,9 @@ void SeventvPaints::requestPaintBatch(PaintBatchRequest request)
                         failed.push_back(paint.paintID);
                     }
                 }
-                if (!sharedRequest->retry && !failed.isEmpty())
+                if (!failed.isEmpty())
                 {
-                    this->schedulePaintRetry(failed);
+                    this->schedulePaintRetry(failed, sharedRequest->retry);
                 }
                 this->finishPaintBatchRequest(sharedRequest->requestID);
                 return;
@@ -614,14 +624,14 @@ void SeventvPaints::requestPaintBatch(PaintBatchRequest request)
                 }
                 const bool applied = this->finishPaintLoad(
                     paint, sharedRequest->requestID, status);
-                if (applied && !ready && !sharedRequest->retry)
+                if (applied && !ready)
                 {
                     missing.push_back(paint.paintID);
                 }
             }
             if (!missing.isEmpty())
             {
-                this->schedulePaintRetry(missing);
+                this->schedulePaintRetry(missing, sharedRequest->retry);
             }
             this->finishPaintBatchRequest(sharedRequest->requestID,
                                           paintsChanged);
@@ -638,9 +648,9 @@ void SeventvPaints::requestPaintBatch(PaintBatchRequest request)
                     failed.push_back(paint.paintID);
                 }
             }
-            if (!sharedRequest->retry && !failed.isEmpty())
+            if (!failed.isEmpty())
             {
-                this->schedulePaintRetry(failed);
+                this->schedulePaintRetry(failed, sharedRequest->retry);
             }
             this->finishPaintBatchRequest(sharedRequest->requestID);
         })
@@ -729,9 +739,9 @@ void SeventvPaints::handlePaintRequestWatchdog(std::uint64_t requestID)
             },
             &this->lifetimeGuard_);
     }
-    if (!request.retry && !failed.isEmpty())
+    if (!failed.isEmpty())
     {
-        this->schedulePaintRetry(failed);
+        this->schedulePaintRetry(failed, request.retry);
     }
     postToThread(
         [this] {
@@ -740,15 +750,47 @@ void SeventvPaints::handlePaintRequestWatchdog(std::uint64_t requestID)
         &this->lifetimeGuard_);
 }
 
-void SeventvPaints::schedulePaintRetry(const QStringList &paintIDs)
+void SeventvPaints::schedulePaintRetry(const QStringList &paintIDs,
+                                       bool assignedOnly)
 {
     if (paintIDs.isEmpty())
     {
         return;
     }
-    QTimer::singleShot(900, &this->lifetimeGuard_, [this, paintIDs] {
-        this->loadPaintsByID(paintIDs, true);
-    });
+    QTimer::singleShot(
+        assignedOnly ? 30000 : 900, &this->lifetimeGuard_,
+        [this, paintIDs, assignedOnly] {
+            auto retry = paintIDs;
+            if (assignedOnly)
+            {
+                std::unique_lock lock(this->mutex_);
+                retry.removeIf([this](const QString &id) {
+                    const auto matches = [&](const auto &entry) {
+                        return entry.second == id;
+                    };
+                    if (this->knownPaints_.contains(id))
+                    {
+                        return true;
+                    }
+                    if (std::ranges::any_of(this->twitchPaintMap_, matches) ||
+                        std::ranges::any_of(this->kickPaintMap_, matches))
+                    {
+                        return false;
+                    }
+                    if (const auto state = this->paintLoadStates_.find(id);
+                        state != this->paintLoadStates_.end() &&
+                        (state->second.status ==
+                             SeventvPaintLoadStatus::Failed ||
+                         state->second.status ==
+                             SeventvPaintLoadStatus::NotFound))
+                    {
+                        this->paintLoadStates_.erase(state);
+                    }
+                    return true;
+                });
+            }
+            this->loadPaintsByID(retry, true);
+        });
 }
 
 bool SeventvPaints::finishPaintLoad(const PaintBatchItem &paint,
@@ -788,8 +830,23 @@ bool SeventvPaints::finishPaintLoad(const PaintBatchItem &paint,
     return applied;
 }
 
+std::uint64_t SeventvPaints::beginTwitchAssignmentLookup(
+    const QString &userName)
+{
+    std::unique_lock lock(this->mutex_);
+    if (this->twitchPaintMap_.contains(userName.toLower()))
+    {
+        return 0;
+    }
+    const auto generation = ++this->nextAssignmentLookup_;
+    this->twitchAssignmentLookups_.insert(userName.toLower(),
+                                          new std::uint64_t(generation));
+    return generation;
+}
+
 void SeventvPaints::assignPaintToUsers(
-    const QString &paintID, std::span<const seventv::eventapi::User> users)
+    const QString &paintID, std::span<const seventv::eventapi::User> users,
+    std::optional<std::uint64_t> lookup)
 {
     const auto normalizedPaintID = normalizePaintID(paintID);
     if (!isValidPaintID(normalizedPaintID))
@@ -798,15 +855,31 @@ void SeventvPaints::assignPaintToUsers(
     }
     std::vector<std::pair<QString, bool>> changedUsers;
     int64_t nAdded = 0;
+    bool lookupApplied = !lookup.has_value();
     {
         std::unique_lock lock(this->mutex_);
 
         auto addToMap = [&](auto &map, const QString &username, bool isKick) {
+            if (isKick && lookup)
+            {
+                return;
+            }
             const auto normalizedUsername = username.toLower();
             if (normalizedUsername.isEmpty())
             {
                 return;
             }
+            if (!isKick)
+            {
+                const auto *pending =
+                    this->twitchAssignmentLookups_.object(normalizedUsername);
+                if (lookup && (!pending || *pending != *lookup))
+                {
+                    return;
+                }
+                this->twitchAssignmentLookups_.remove(normalizedUsername);
+            }
+            lookupApplied = true;
             auto it = map.find(normalizedUsername);
             if (it == map.end())
             {
@@ -835,12 +908,22 @@ void SeventvPaints::assignPaintToUsers(
         }
     }
 
+    if (!lookupApplied)
+    {
+        return;
+    }
     if (nAdded > 0)
     {
         DebugCount::increase(DebugObject::SeventvPaintAssignments, nAdded);
     }
 
     this->notifyPaintChanged(std::move(changedUsers));
+    if (!this->getPaintByID(normalizedPaintID))
+    {
+        QTimer::singleShot(0, &this->lifetimeGuard_, [this, normalizedPaintID] {
+            this->loadPaintByID(normalizedPaintID);
+        });
+    }
 }
 
 void SeventvPaints::clearPaintFromUsers(
@@ -855,6 +938,10 @@ void SeventvPaints::clearPaintFromUsers(
         auto removeFromMap = [&](auto &map, const QString &username,
                                  bool isKick) {
             const auto normalizedUsername = username.toLower();
+            if (!isKick)
+            {
+                this->twitchAssignmentLookups_.remove(normalizedUsername);
+            }
             const auto it = map.find(normalizedUsername);
             if (it != map.end() && it->second == normalizedPaintID)
             {

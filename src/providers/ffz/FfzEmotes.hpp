@@ -6,6 +6,7 @@
 
 #include "common/Aliases.hpp"
 #include "common/Atomic.hpp"
+#include "util/CancellationToken.hpp"
 #include "util/QStringHash.hpp"
 
 #include <boost/unordered/unordered_flat_map.hpp>
@@ -54,9 +55,11 @@ public:
         std::function<void(std::optional<EmotePtr>)> modBadgeCallback,
         std::function<void(std::optional<EmotePtr>)> vipBadgeCallback,
         std::function<void(FfzChannelBadgeMap &&)> channelBadgesCallback,
-        bool manualRefresh, bool cacheHit);
+        bool manualRefresh, bool cacheHit,
+        CancellationToken token = CancellationToken(false));
 
 private:
+    ScopedCancellationToken globalRequest_;
     Atomic<std::shared_ptr<const EmoteMap>> global_;
 
     std::vector<std::unique_ptr<pajlada::Signals::ScopedConnection>>

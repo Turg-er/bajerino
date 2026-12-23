@@ -4,12 +4,14 @@
 
 #include "widgets/splits/InputCompletionPopup.hpp"
 
+#include "Application.hpp"
 #include "controllers/completion/sources/UserSource.hpp"
 #include "controllers/completion/strategies/ClassicEmoteStrategy.hpp"
 #include "controllers/completion/strategies/ClassicUserStrategy.hpp"
 #include "controllers/completion/strategies/SmartEmoteStrategy.hpp"
 #include "singletons/Settings.hpp"
 #include "singletons/Theme.hpp"
+#include "singletons/WindowManager.hpp"
 #include "util/Helpers.hpp"
 #include "util/LayoutCreator.hpp"
 #include "widgets/splits/InputCompletionItem.hpp"
@@ -29,18 +31,36 @@ InputCompletionPopup::InputCompletionPopup(QWidget *parent)
     this->themeChangedEvent();
 
     QObject::connect(&this->redrawTimer_, &QTimer::timeout, this, [this] {
-        if (this->isVisible())
-        {
-            this->ui_.listView->doItemsLayout();
-        }
+        this->ui_.listView->viewport()->update();
     });
     this->redrawTimer_.setInterval(33);
+    getSettings()->animateEmotes.connect(
+        [this] {
+            this->updateRedrawTimer();
+        },
+        this->signalHolder_, false);
+
+    this->signalHolder_.managedConnect(
+        getApp()->getWindows()->layoutRequested, [this](Channel *channel) {
+            if (channel == nullptr &&
+                this->currentKind_ == CompletionKind::Emote &&
+                this->isVisible() && !this->redrawTimer_.isActive())
+            {
+                this->ui_.listView->viewport()->update();
+            }
+        });
 }
 
 void InputCompletionPopup::updateCompletion(const QString &text,
                                             CompletionKind kind,
                                             ChannelPtr channel)
 {
+    if (!channel)
+    {
+        this->endCompletion();
+        this->hide();
+        return;
+    }
     if (this->currentKind_ != kind || this->currentChannel_ != channel)
     {
         // New completion context
@@ -51,7 +71,14 @@ void InputCompletionPopup::updateCompletion(const QString &text,
     this->model_.updateResults(text, MAX_ENTRY_COUNT);
     if (this->model_.rowCount() == 0)
     {
-        this->hide();
+        if (this->isVisible())
+        {
+            this->hide();
+        }
+        else
+        {
+            this->endCompletion();
+        }
         return;
     }
 
@@ -102,13 +129,32 @@ void InputCompletionPopup::beginCompletion(CompletionKind kind,
     this->currentKind_ = kind;
     this->currentChannel_ = std::move(channel);
     this->model_.setSource(this->getSource());
+    this->updateRedrawTimer();
 }
 
 void InputCompletionPopup::endCompletion()
 {
+    this->redrawTimer_.stop();
     this->currentKind_ = std::nullopt;
     this->currentChannel_ = nullptr;
     this->model_.setSource(nullptr);
+    this->model_.clear();
+}
+
+void InputCompletionPopup::updateRedrawTimer()
+{
+    if (this->isVisible() && this->currentKind_ == CompletionKind::Emote &&
+        getSettings()->animateEmotes)
+    {
+        if (!this->redrawTimer_.isActive())
+        {
+            this->redrawTimer_.start();
+        }
+    }
+    else
+    {
+        this->redrawTimer_.stop();
+    }
 }
 
 void InputCompletionPopup::setInputAction(ActionCallback callback)
@@ -190,14 +236,15 @@ bool InputCompletionPopup::hasResults() const
     return this->model_.rowCount() > 0;
 }
 
-void InputCompletionPopup::showEvent(QShowEvent * /*event*/)
+void InputCompletionPopup::showEvent(QShowEvent *event)
 {
-    this->redrawTimer_.start();
+    BasePopup::showEvent(event);
+    this->updateRedrawTimer();
 }
 
-void InputCompletionPopup::hideEvent(QHideEvent * /*event*/)
+void InputCompletionPopup::hideEvent(QHideEvent *event)
 {
-    this->redrawTimer_.stop();
+    BasePopup::hideEvent(event);
     this->endCompletion();
 }
 

@@ -276,7 +276,9 @@ void Controller::deleteSubscription(const SubscriptionRequest &request,
                                     SubscriptionGeneration generation,
                                     const QString &subscriptionID)
 {
-    getHelix()->deleteEventSubSubscription(
+    const auto helix = this->helixFor(request);
+    auto *api = helix ? helix.get() : getHelix();
+    api->deleteEventSubSubscription(
         subscriptionID,
         [this, request, generation] {
             qCDebug(LOG) << "Successfully unsubscribed from" << request;
@@ -313,6 +315,7 @@ SubscriptionHandle Controller::subscribe(const SubscriptionRequest &request)
         std::lock_guard lock(this->subscriptionsMutex);
 
         auto &subscription = this->subscriptions[request];
+        subscription.helix = request.helix;
 
         assert(subscription.refCount >= 0);
 
@@ -454,6 +457,7 @@ void Controller::subscriptionRevoked(const QString &subscriptionID,
             std::ranges::any_of(this->subscriptions, [&](const auto &entry) {
                 return entry.first.ownerTwitchUserID ==
                            request.ownerTwitchUserID &&
+                       entry.first.clientID == request.clientID &&
                        broadcasterID(entry.first) == channelID &&
                        entry.second.revocationStatus == status &&
                        (status != "moderator_removed" ||
@@ -488,6 +492,10 @@ void Controller::subscriptionRevoked(const QString &subscriptionID,
                 return;
             if (auto *app = tryGetApp(); app && !isAppAboutToQuit())
             {
+                if (request.helix)
+                {
+                    return;
+                }
                 if (status == "moderator_removed")
                 {
                     this->checkModeratorAccess(request, generation);
@@ -559,7 +567,7 @@ void Controller::checkModeratorAccess(const SubscriptionRequest &request,
                    : std::shared_ptr<TwitchChannel>{};
     };
     auto apply = [this, account, channelID, checkedAt, roleRevision,
-                  isCurrent](bool moderator) {
+                  clientID = request.clientID, isCurrent](bool moderator) {
         auto channel = isCurrent();
         if (!channel || (channel->moderatorStatusRevision() != roleRevision &&
                          channel->isMod() != moderator))
@@ -569,7 +577,8 @@ void Controller::checkModeratorAccess(const SubscriptionRequest &request,
             std::lock_guard lock(this->subscriptionsMutex);
             for (auto &[candidate, subscription] : this->subscriptions)
             {
-                if (candidate.ownerTwitchUserID != account->getUserId() ||
+                if (candidate.clientID != clientID ||
+                    candidate.ownerTwitchUserID != account->getUserId() ||
                     subscription.state != Subscription::State::Failed ||
                     subscription.refCount == 0 ||
                     subscription.revocationStatus != "moderator_removed" ||
@@ -742,7 +751,7 @@ void Controller::subscribe(const SubscriptionRequest &request, bool isRetry,
 
     // 2. Check if any currently open connection can handle this subscription
     auto viableConnection = this->getViableConnection(
-        request.ownerTwitchUserID, openButNotReadyConnections);
+        request.sessionKey(), openButNotReadyConnections);
 
     if (viableConnection.has_value())
     {
@@ -753,7 +762,9 @@ void Controller::subscribe(const SubscriptionRequest &request, bool isRetry,
                                       "listener must be our Connection type");
 
         qCDebug(LOG) << "Make helix request for" << request;
-        getHelix()->createEventSubSubscription(
+        const auto helix = this->helixFor(request);
+        auto *api = helix ? helix.get() : getHelix();
+        api->createEventSubSubscription(
             request, listener->getSessionID(),
             [this, request, generation,
              weakConnection{std::weak_ptr<lib::Session>(connection)}](
@@ -835,6 +846,17 @@ void Controller::subscribe(const SubscriptionRequest &request, bool isRetry,
     }
 
     this->retrySubscription(request, generation);
+}
+
+std::shared_ptr<IHelix> Controller::helixFor(const SubscriptionRequest &request)
+{
+    std::lock_guard lock(this->subscriptionsMutex);
+    auto it = this->subscriptions.find(request);
+    if (it != this->subscriptions.end() && it->second.helix)
+    {
+        return it->second.helix;
+    }
+    return request.helix;
 }
 
 std::optional<std::shared_ptr<lib::Session>> Controller::getViableConnection(
@@ -1092,7 +1114,8 @@ void Controller::markRequestSubscribed(const SubscriptionRequest &request,
     qCDebug(LOG) << "Cleaning up stale EventSub subscription" << request;
     if (!subscriptionID.isEmpty())
     {
-        getHelix()->deleteEventSubSubscription(
+        auto *api = request.helix ? request.helix.get() : getHelix();
+        api->deleteEventSubSubscription(
             subscriptionID, [] {},
             [subscriptionID](const auto &errorMessage) {
                 qCWarning(LOG) << "Failed to delete stale EventSub subscription"

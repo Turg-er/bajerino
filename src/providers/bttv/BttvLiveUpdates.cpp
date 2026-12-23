@@ -11,7 +11,7 @@
 
 #include <QJsonDocument>
 
-#include <unordered_set>
+#include <unordered_map>
 #include <utility>
 
 namespace chatterino {
@@ -32,8 +32,8 @@ public:
     std::shared_ptr<BttvLiveUpdateClient> makeClient();
     std::shared_ptr<BttvLiveUpdateClient> anyClient();
 
-    // Contains all joined Twitch channel-ids
-    std::unordered_set<QString> joinedChannels;
+    // Contains all joined Twitch channel-ids and the user-ids used to join
+    std::unordered_map<QString, QString> joinedChannels;
     BttvLiveUpdates &parent;
 
     friend BasicPubSubManager<BttvLiveUpdates, BttvLiveUpdateClient>;
@@ -81,6 +81,7 @@ void BttvLiveUpdates::joinChannel(const QString &channelID,
     this->subscribeChannel(channelID);
     if (!userID.isEmpty())
     {
+        this->private_->joinedChannels.insert_or_assign(channelID, userID);
         this->private_->subscribe({BttvLiveUpdateBroadcastMe{
             .twitchID = channelID, .userID = userID}});
     }
@@ -88,7 +89,7 @@ void BttvLiveUpdates::joinChannel(const QString &channelID,
 
 void BttvLiveUpdates::subscribeChannel(const QString &channelID)
 {
-    if (this->private_->joinedChannels.insert(channelID).second)
+    if (this->private_->joinedChannels.emplace(channelID, QString{}).second)
     {
         this->private_->subscribe(
             {BttvLiveUpdateSubscriptionChannel{channelID}});
@@ -97,8 +98,16 @@ void BttvLiveUpdates::subscribeChannel(const QString &channelID)
 
 void BttvLiveUpdates::partChannel(const QString &id)
 {
-    if (this->private_->joinedChannels.erase(id) > 0)
+    auto it = this->private_->joinedChannels.find(id);
+    if (it != this->private_->joinedChannels.end())
     {
+        auto userID = std::move(it->second);
+        this->private_->joinedChannels.erase(it);
+        if (!userID.isEmpty())
+        {
+            this->private_->unsubscribe(
+                {BttvLiveUpdateBroadcastMe{.twitchID = id, .userID = userID}});
+        }
         this->private_->unsubscribe({BttvLiveUpdateSubscriptionChannel{id}});
     }
 }

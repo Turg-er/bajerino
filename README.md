@@ -28,7 +28,9 @@ Bajerino retains selected features from [Moltorino's source repository](https://
 - **Moderation tools:** repeated-message detection, inline moderation and self-delete actions, raid status, chat warnings, and `/nuke`, `/spam`, and `/pyramid` workflows.
 - **Translation and client detection:** translate incoming messages from the message menu, preview or send translated outgoing messages, and optionally highlight messages detected as Twitch Web, Android, or iOS clients.
 - **Expanded usercards:** optional follower, account, stream, followage, subscription, and chatter details; older-message loading; name history; 7TV profile access; and broadcaster role-management actions.
-- **Interface and badge extras:** Moltorino and Homies badges, follow controls in split headers, message-colored tab alerts, and optional hide-to-tray notifications on supported desktops.
+- **Activity feed:** a split that collects follows, subscriptions, gifts, cheers, raids, and redemptions from Twitch, Kick, YouTube, and TikTok channels.
+- **URL shortener:** optionally shorten pasted links through a service you configure.
+- **Interface and badge extras:** Moltorino and Homies badges, optional usercard banners, follow controls in split headers, message-colored tab alerts, and optional hide-to-tray notifications on supported desktops.
 
 ### Chatterino7 features
 
@@ -38,7 +40,7 @@ Bajerino tracks [SevenTV/Chatterino7](https://github.com/SevenTV/chatterino7), w
 - **7TV personal emotes:** personal and entitled emote sets in Twitch and Kick messages, completion, and the emote picker. Keep 7TV live updates enabled for entitlement and cosmetic updates.
 - **7TV cosmetics:** live paint and badge entitlement updates, optional animated 7TV badges, animated 7TV profile avatars, and shortcuts to 7TV user profiles.
 - **Higher-quality images:** 4x image links for 7TV and FFZ plus AVIF support for 7TV images when a decoder is available.
-- **Experimental Kick support:** Kick accounts, chat, replies, emotes, badges, history, stream state, highlights, usercards, room modes, and moderation actions.
+- **Experimental Kick support:** Kick accounts, chat, replies, emotes, badges, history, stream state, predictions, highlights, usercards, room modes, and moderation actions.
 - **Multi-channel splits:** combine Twitch and Kick channels in one split while selecting which channel supplies the sending and moderation context.
 - **Flexible Twitch channel modes:** choose authenticated, anonymous-read, or Bajerino-anonymous behavior per channel, with optional parallel anonymous IRC connections.
 
@@ -79,6 +81,13 @@ Two environment variables narrow that scope:
 - `BAJERINO_PROXY_TWITCH_AUTHED_ONLY=1` is narrower still: it proxies only authenticated Twitch connections, including Helix, Twitch GraphQL, PubSub, EventSub, and authenticated IRC. Anonymous IRC and third-party services stay direct. (If both are set, this one wins.)
 
 `BAJERINO_PROXY_TWITCH_AUTHED_ONLY` can be combined with `Bajerino anonymous` mode to proxy account traffic while anonymous IRC stays direct. The authenticated write connection is proxied in this mode and does not send `JOIN`, but it still identifies your account to Twitch IRC.
+
+### Making Always-on-top work on Wayland
+
+Wayland doesn't support always-on-top for native windows, however some Wayland
+compositors do honor it for XWayland windows. The XWayland backend can be used
+by launching Bajerino with `QT_QPA_PLATFORM=xcb bajerino`, however it may break other
+things (like fractional scaling).
 
 ## Original Chatterino 2 Readme
 

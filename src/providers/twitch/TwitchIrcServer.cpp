@@ -27,6 +27,7 @@
 #include "providers/seventv/SeventvEmotes.hpp"
 #include "providers/seventv/SeventvEventAPI.hpp"
 #include "providers/seventv/SeventvPersonalEmotes.hpp"
+#include "providers/twitch/ActivityChannel.hpp"
 #include "providers/twitch/api/Helix.hpp"
 #include "providers/twitch/api/TwitchGql.hpp"
 #include "providers/twitch/IrcMessageHandler.hpp"
@@ -300,7 +301,7 @@ TwitchIrcServer::TwitchIrcServer()
                 << timeout;
             if (timeout)
             {
-                this->addGlobalSystemMessage(
+                this->addGlobalConnectionNotice(
                     "Server connection timed out, reconnecting");
             }
             this->readConnection_->smartReconnect();
@@ -713,6 +714,7 @@ void TwitchIrcServer::privateMessageReceived(
 
         IrcMessageHandler::parsePrivMessageInto(message, *twitchChannel,
                                                 twitchChannel);
+        activityfeed::addCheer(*message, *twitchChannel);
         return;
     }
 
@@ -874,7 +876,7 @@ void TwitchIrcServer::readConnectionMessageReceived(
             return;
         }
 
-        this->addGlobalSystemMessage(
+        this->addGlobalConnectionNotice(
             "Twitch Servers requested us to reconnect, reconnecting");
         this->markChannelsConnected();
         this->connect();
@@ -906,7 +908,7 @@ void TwitchIrcServer::writeConnectionMessageReceived(
     }
     else if (command == "RECONNECT")
     {
-        this->addGlobalSystemMessage(
+        this->addGlobalConnectionNotice(
             "Twitch Servers requested us to reconnect, reconnecting");
         this->connect();
     }
@@ -1028,6 +1030,12 @@ std::shared_ptr<Channel> TwitchIrcServer::getCustomChannel(
         return this->automodChannel;
     }
 
+    if (channelName == "/activity")
+    {
+        return activityfeed::Feed::create(
+            activityfeed::Config{.allOpen = true});
+    }
+
     static auto getTimer = [this](ChannelPtr channel, int msBetweenMessages,
                                   bool addInitialMessages) {
         if (addInitialMessages)
@@ -1133,7 +1141,9 @@ std::shared_ptr<Channel> TwitchIrcServer::getCustomChannel(
 void TwitchIrcServer::forEachChannelAndSpecialChannels(
     std::function<void(ChannelPtr)> func)
 {
-    this->forEachChannel(func);
+    this->forEachTwitchChannel([&](TwitchChannel &channel) {
+        func(channel.shared_from_this());
+    });
 
     func(this->whispersChannel);
     func(this->mentionsChannel);
@@ -1316,6 +1326,11 @@ ChannelPtr TwitchIrcServer::getLiveChannel() const
 ChannelPtr TwitchIrcServer::getAutomodChannel() const
 {
     return this->automodChannel;
+}
+
+ChannelPtr TwitchIrcServer::getActivityChannel() const
+{
+    return activityfeed::Feed::findOpen();
 }
 
 QString TwitchIrcServer::getLastUserThatWhisperedMe() const
@@ -1547,102 +1562,98 @@ void TwitchIrcServer::reloadAllFFZChannelEmotes()
 
 void TwitchIrcServer::reloadAllSevenTVChannelEmotes()
 {
-    this->forEachChannel([](const auto &chan) {
-        if (auto *channel = dynamic_cast<TwitchChannel *>(chan.get()))
-        {
-            channel->refreshSevenTVChannelEmotes(false);
-        }
+    this->forEachTwitchChannel([](TwitchChannel &channel) {
+        channel.refreshSevenTVChannelEmotes(false);
     });
+}
+
+void TwitchIrcServer::forEachTwitchChannel(
+    std::function<void(TwitchChannel &)> func)
+{
+    QVarLengthArray<ChannelPtr, 16> channels;
+    {
+        std::lock_guard lock(this->channelMutex);
+        for (const auto *map : {&this->channels, &this->anonymousChannels})
+        {
+            for (const auto &weak : *map)
+            {
+                if (auto channel = weak.lock())
+                {
+                    channels.push_back(std::move(channel));
+                }
+            }
+        }
+    }
+    for (const auto &channel : channels)
+    {
+        if (auto *twitch = dynamic_cast<TwitchChannel *>(channel.get()))
+        {
+            func(*twitch);
+        }
+    }
 }
 
 void TwitchIrcServer::forEachSeventvEmoteSet(
     const QString &emoteSetId, std::function<void(TwitchChannel &)> func)
 {
-    this->forEachChannel([emoteSetId, func](const auto &chan) {
-        if (auto *channel = dynamic_cast<TwitchChannel *>(chan.get());
-            channel != nullptr && channel->seventvEmoteSetID() == emoteSetId)
+    this->forEachTwitchChannel([&](TwitchChannel &channel) {
+        if (channel.seventvEmoteSetID() == emoteSetId)
         {
-            func(*channel);
+            func(channel);
         }
     });
 }
 void TwitchIrcServer::forEachSeventvUser(
     const QString &userId, std::function<void(TwitchChannel &)> func)
 {
-    this->forEachChannel([userId, func](const auto &chan) {
-        if (auto *channel = dynamic_cast<TwitchChannel *>(chan.get());
-            channel != nullptr && channel->seventvUserID() == userId)
+    this->forEachTwitchChannel([&](TwitchChannel &channel) {
+        if (channel.seventvUserID() == userId)
         {
-            func(*channel);
+            func(channel);
         }
     });
 }
 
 void TwitchIrcServer::dropSeventvChannel(const QString &userID,
-                                         const QString &emoteSetID)
+                                         const QString &emoteSetID,
+                                         const QString &roomID)
 {
     if (!getApp()->getSeventvEventAPI())
     {
         return;
     }
 
-    std::lock_guard<std::mutex> lock(this->channelMutex);
-
-    // ignore empty values
     bool skipUser = userID.isEmpty();
     bool skipSet = emoteSetID.isEmpty();
 
     bool foundUser = skipUser;
     bool foundSet = skipSet;
-    auto scan = [&](const QMap<QString, std::weak_ptr<Channel>> &map) {
-        for (const std::weak_ptr<Channel> &weak : map)
+    bool foundRoom = roomID.isEmpty();
+    this->forEachTwitchChannel([&](TwitchChannel &channel) {
+        if (!foundSet && channel.seventvEmoteSetID() == emoteSetID)
         {
-            ChannelPtr chan = weak.lock();
-            if (!chan)
-            {
-                continue;
-            }
-
-            auto *channel = dynamic_cast<TwitchChannel *>(chan.get());
-            if (channel == nullptr)
-            {
-                continue;
-            }
-            if (!foundSet && channel->seventvEmoteSetID() == emoteSetID)
-            {
-                foundSet = true;
-            }
-            if (!foundUser && channel->seventvUserID() == userID)
-            {
-                foundUser = true;
-            }
-
-            if (foundSet && foundUser)
-            {
-                return;
-            }
+            foundSet = true;
         }
-    };
-    scan(this->channels);
-    if (!(foundSet && foundUser))
-    {
-        scan(this->anonymousChannels);
-    }
-
-    if (auto *kick = getApp()->getKickChatServer())
-    {
-        if (!foundUser)
+        if (!foundUser && channel.seventvUserID() == userID)
         {
-            kick->forEachSeventvUser(userID, [&foundUser](KickChannel &) {
-                foundUser = true;
+            foundUser = true;
+        }
+
+        if (!foundRoom && channel.roomId() == roomID)
+        {
+            foundRoom = true;
+        }
+    });
+
+    if (!foundSet || !foundUser)
+    {
+        if (auto *kick = getApp()->getKickChatServer())
+        {
+            kick->forEachChannel([&](KickChannel &channel) {
+                foundSet =
+                    foundSet || channel.seventvEmoteSetID() == emoteSetID;
+                foundUser = foundUser || channel.seventvUserID() == userID;
             });
-        }
-        if (!foundSet)
-        {
-            kick->forEachSeventvEmoteSet(emoteSetID,
-                                         [&foundSet](KickChannel &) {
-                                             foundSet = true;
-                                         });
         }
     }
     if (!foundSet)
@@ -1658,6 +1669,10 @@ void TwitchIrcServer::dropSeventvChannel(const QString &userID,
     if (!foundSet)
     {
         getApp()->getSeventvEventAPI()->unsubscribeEmoteSet(emoteSetID);
+    }
+    if (!foundRoom)
+    {
+        getApp()->getSeventvEventAPI()->unsubscribeTwitchChannel(roomID);
     }
 }
 
@@ -1867,6 +1882,16 @@ void TwitchIrcServer::addGlobalSystemMessage(const QString &messageText)
             chan->addMessage(message, MessageContext::Original);
         }
     }
+}
+
+void TwitchIrcServer::addGlobalConnectionNotice(const QString &messageText)
+{
+    MessageBuilder b(systemMessage, messageText);
+    b->flags.set(MessageFlag::ConnectionNotice);
+    auto message = b.release();
+    this->forEachChannel([&message](const auto &channel) {
+        channel->addMessage(message, MessageContext::Original);
+    });
 }
 
 void TwitchIrcServer::forEachChannel(std::function<void(ChannelPtr)> func)
@@ -2141,6 +2166,11 @@ ChannelPtr TwitchIrcServer::getOrAddAnonymousChannel(
 ChannelPtr TwitchIrcServer::getChannelOrEmpty(const QString &dirtyChannelName)
 {
     auto channelName = cleanChannelName(dirtyChannelName);
+
+    if (channelName == "/activity")
+    {
+        return this->getActivityChannel();
+    }
 
     std::lock_guard<std::mutex> lock(this->channelMutex);
 

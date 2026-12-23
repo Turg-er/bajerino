@@ -58,6 +58,7 @@ struct LiveUpdatesRemoveEmoteMessageTag {};
 struct LiveUpdatesAddEmoteMessageTag {};
 struct LiveUpdatesUpdateEmoteSetMessageTag {};
 struct ImageUploaderResultTag {};
+struct UrlShortenerResultTag {};
 
 // NOLINTBEGIN(readability-identifier-naming)
 const SystemMessageTag systemMessage{};
@@ -70,6 +71,7 @@ const LiveUpdatesUpdateEmoteSetMessageTag liveUpdatesUpdateEmoteSetMessage{};
 // This signifies that you want to construct a message containing the result of
 // a successful image upload.
 const ImageUploaderResultTag imageUploaderResultMessage{};
+const UrlShortenerResultTag urlShortenerResultMessage{};
 // NOLINTEND(readability-identifier-naming)
 
 MessagePtr makeSystemMessage(const QString &text);
@@ -116,6 +118,9 @@ public:
     MessageBuilder(ImageUploaderResultTag, const QString &imageLink,
                    const QString &deletionLink, size_t imagesStillQueued = 0,
                    size_t secondsLeft = 0);
+
+    MessageBuilder(UrlShortenerResultTag, const QString &shortUrl,
+                   const QString &deletionLink);
 
     MessageBuilder(const MessageBuilder &) = delete;
     MessageBuilder(MessageBuilder &&) = delete;
@@ -266,6 +271,20 @@ public:
     static MessagePtrMut makeCurrentPinnedMessage(
         const TwitchChannel &channel, const HelixPinnedChatMessage &pin);
 
+    /// Badges shown in front of a user's name: Twitch badges from the tags,
+    /// then third-party badges, in the order the user picked in /vanity
+    void appendUserBadges(Communi::TagsRef tags, TwitchChannel *twitchChannel,
+                          const QString &userID, bool isCurrentUser);
+
+    /// The bold, clickable name chat puts in front of a message, using the
+    /// username display setting and the user's 7TV paint
+    void appendUsernameElement(const QString &login, const QString &displayName,
+                               MessageColor color);
+
+    /// A user's own text with Twitch, third-party and cheer emotes, as in chat
+    void appendUserText(Communi::TagsRef tags, TwitchChannel *twitchChannel,
+                        const QString &userID, QString &text, int bits = 0);
+
 private:
     struct TextState {
         TwitchChannel *twitchChannel = nullptr;
@@ -353,6 +372,7 @@ private:
     void appendFfzApBadge(const QString &userID);
     void appendBluzyrinoBadges(const QString &userID);
     void appendJilChatBadges(const QString &userID);
+    void appendWydiosBadges(const QString &userID);
     void appendBadgeHQBadges(const QString &userID);
     void appendBttvBadges(const QString &userID);
     void appendSeventvBadges(const QString &userID);

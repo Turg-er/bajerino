@@ -25,7 +25,6 @@ public:
     void setInvokeActionOnTab(bool);
     bool eventFilter(QObject *watched, QEvent *event) override;
 
-    GenericListModel *model_{};
     SwitcherItemDelegate itemDelegate_;
 
     void refreshTheme(const Theme &theme);
@@ -41,7 +40,7 @@ private:
      *
      * @return true if an action was called on an item, false if no item was selected and thus no action was called
      **/
-    bool acceptCompletion();
+    bool acceptCompletion(const QModelIndex &index);
 
     /**
      * @brief Select the next item in the list. Wraps around if the bottom of the list has been reached.

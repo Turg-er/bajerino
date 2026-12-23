@@ -47,6 +47,7 @@ public:
      * @param   item    item to add to the model
      */
     void addItem(std::unique_ptr<GenericListItem> item);
+    void addItems(std::vector<std::unique_ptr<GenericListItem>> items);
 
     /**
      * @brief   Clears this QuickSwitcherModel of all items. This will delete all

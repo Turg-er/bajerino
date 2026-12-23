@@ -10,8 +10,13 @@
 #include <QHash>
 #include <QString>
 
+#include <memory>
 #include <utility>
 #include <vector>
+
+namespace chatterino {
+class IHelix;
+}
 
 namespace chatterino::eventsub {
 
@@ -33,6 +38,11 @@ struct SubscriptionRequest {
     /// Optional list of conditions for the subscription
     std::vector<std::pair<QString, QString>> conditions;
 
+    QString clientID;
+    std::shared_ptr<IHelix> helix;
+
+    QString sessionKey() const;
+
     friend QDebug operator<<(QDebug dbg, const SubscriptionRequest &v);
 };
 
@@ -48,6 +58,8 @@ struct hash<chatterino::eventsub::SubscriptionRequest> {
     {
         size_t seed = 0;
 
+        boost::hash_combine(seed, v.ownerTwitchUserID);
+        boost::hash_combine(seed, v.clientID);
         boost::hash_combine(seed, v.subscriptionType);
         boost::hash_combine(seed, v.subscriptionVersion);
 

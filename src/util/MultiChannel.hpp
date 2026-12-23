@@ -26,6 +26,10 @@ public:
     struct Spec {
         Platform platform = Platform::Twitch;
         QString name;
+        /// Only used for Twitch channels in Bajerino's anonymous mode.
+        bool anonymous = false;
+
+        ChannelPtr resolve() const;
 
         ChildChannelDescriptor descriptor() const;
         static std::optional<Spec> fromDescriptor(
@@ -36,7 +40,8 @@ public:
     };
 
     MultiChannel(std::span<const Spec> channels,
-                 MultiChannelIndicatorMode indicatorMode);
+                 MultiChannelIndicatorMode indicatorMode,
+                 const MultiChannel *original = nullptr);
 
     struct ChildChannel {
         Platform platform;

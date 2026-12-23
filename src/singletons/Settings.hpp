@@ -280,6 +280,9 @@ public:
     BoolSetting fadeMessageHistory = {"/appearance/messages/fadeMessageHistory",
                                       true};
     BoolSetting hideModerated = {"/appearance/messages/hideModerated", false};
+    /// Seconds; -1 = never, 0 = right away
+    IntSetting hideConnectionMessagesAfter = {
+        "/appearance/messages/hideConnectionMessagesAfter", -1};
     BoolSetting extendedClientNonceParsing = {
         "/appearance/messages/extendedClientNonceParsing", false};
     BoolSetting hideModerationActions = {
@@ -366,6 +369,9 @@ public:
     BoolSetting colorUsernames = {"/appearance/messages/colorUsernames", true};
     BoolSetting linkChannelNames = {"/appearance/messages/linkChannelNames",
                                     false};
+    BoolSetting blockDomainHighlights = {"/client/blockDomainHighlights",
+                                         false};
+    QStringSetting yourDomain = {"/client/yourDomain", ""};
     BoolSetting findAllUsernames = {"/appearance/messages/findAllUsernames",
                                     false};
     // BoolSetting customizable splitheader
@@ -416,6 +422,9 @@ public:
     BoolSetting showBadgesFfzAp = {"/appearance/badges/ffzap", true};
     BoolSetting showBadgesBluzyrino = {"/appearance/badges/bluzyrino", true};
     BoolSetting showBadgesJilChat = {"/appearance/badges/jilchat", true};
+    BoolSetting showBadgesWydios = {
+        "/appearance/badges/wydios",
+        false};  // False because it's my self-project that not many users use
     BoolSetting showBadgesBadgeHQ = {"/appearance/badges/badgehq", true};
     BoolSetting useCustomFfzModeratorBadges = {
         "/appearance/badges/useCustomFfzModeratorBadges", true};
@@ -679,6 +688,8 @@ public:
     };
     BoolSetting streamerModeHideUsercardAvatars = {
         "/streamerMode/hideUsercardAvatars", true};
+    BoolSetting streamerModeHideUsercardBanners = {
+        "/streamerMode/hideUsercardBanners", true};
     BoolSetting streamerModeHideLinkThumbnails = {
         "/streamerMode/hideLinkThumbnails", true};
     BoolSetting streamerModeHideViewerCountAndDuration = {
@@ -810,6 +821,14 @@ public:
     QStringSetting imageUploaderDeletionLink = {
         "/external/imageUploader/deletionLink", ""};
 
+    // Short Uploder
+    BoolSetting urlShortenerEnabled = {"/external/urlShortener/enabled", false};
+    QStringSetting urlShortenerUrl = {"/external/urlShortener/url", ""};
+    QStringSetting urlShortenerHeaders = {"/external/urlShortener/headers", ""};
+    QStringSetting urlShortenerLink = {"/external/urlShortener/link", ""};
+    QStringSetting urlShortenerDeletionLink = {
+        "/external/urlShortener/deletionLink", ""};
+
     /// Misc
     BoolSetting betaUpdates = {"/misc/beta", false};
 
@@ -857,6 +876,7 @@ public:
     BoolSetting attachExtensionToAnyProcess = {
         "/misc/attachExtensionToAnyProcess", false};
     BoolSetting askOnImageUpload = {"/misc/askOnImageUpload", true};
+    BoolSetting askOnUrlShorten = {"/misc/askOnUrlShorten", true};
     BoolSetting informOnTabVisibilityToggle = {"/misc/askOnTabVisibilityToggle",
                                                true};
     BoolSetting lockNotebookLayout = {"/misc/lockNotebookLayout", false};
@@ -883,6 +903,9 @@ public:
                                              true};
     BoolSetting showUsercardNameHistoryButton = {
         "/usercard/showNameHistoryButton", true};
+    BoolSetting showUsercardBanners = {"/usercard/showBanners", false};
+    QStringSetting usercardBannerDisplayMode = {"/usercard/bannerDisplayMode",
+                                                "above"};
     BoolSetting showUsercardLoadMoreMessagesButton = {
         "/usercard/showLoadMoreMessagesButton", true};
     BoolSetting alwaysLoadMoreUsercardMessages = {
@@ -1165,6 +1188,35 @@ public:
         "/moltorino/moderation/repeatedMessages/counterColor", "#ff3b3b"};
     IntSetting showSelfDeleteButton{
         "/moltorino/moderation/showSelfDeleteButton", 1};
+
+    BoolSetting activityFeedFollows{"/moltorino/activityFeed/follows", false};
+    BoolSetting activityFeedSubscriptions{
+        "/moltorino/activityFeed/subscriptions", true};
+    BoolSetting activityFeedBits{"/moltorino/activityFeed/bits", true};
+    BoolSetting activityFeedRaids{"/moltorino/activityFeed/raids", true};
+    BoolSetting activityFeedRedemptions{"/moltorino/activityFeed/redemptions",
+                                        true};
+    BoolSetting activityFeedWatchStreaks{"/moltorino/activityFeed/watchStreaks",
+                                         true};
+    BoolSetting activityFeedShares{"/moltorino/activityFeed/shares", false};
+    BoolSetting activityFeedGiftSubs{"/moltorino/activityFeed/giftSubs", true};
+    BoolSetting activityFeedTwitch{"/moltorino/activityFeed/twitch", true};
+    BoolSetting activityFeedKick{"/moltorino/activityFeed/kick", true};
+    BoolSetting activityFeedYouTube{"/moltorino/activityFeed/youtube", true};
+    BoolSetting activityFeedTikTok{"/moltorino/activityFeed/tiktok", true};
+    /// Paid alerts below these are hidden, 0 shows all
+    IntSetting activityFeedMinBits{"/moltorino/activityFeed/minBits", 0};
+    IntSetting activityFeedMinKicks{"/moltorino/activityFeed/minKicks", 0};
+    IntSetting activityFeedMinSuperChat{"/moltorino/activityFeed/minSuperChat",
+                                        0};
+    IntSetting activityFeedMinTikTokGifts{
+        "/moltorino/activityFeed/minTikTokGifts", 0};
+    /// Logins whose alerts are hidden, separated by spaces
+    QStringSetting activityFeedHiddenUsers{
+        "/moltorino/activityFeed/hiddenUsers", ""};
+    /// Only show alerts from these channels, separated by spaces. Empty shows
+    /// every channel you own or moderate
+    QStringSetting activityFeedChannels{"/moltorino/activityFeed/channels", ""};
     BoolSetting showModerationButtonsWithoutPermission{
         "/moltorino/moderation/showButtonsWithoutPermission", false};
     BoolSetting nukePreviewEnabled{"/moltorino/moderation/nuke/previewEnabled",

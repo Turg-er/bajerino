@@ -531,6 +531,47 @@ TEST_F(HighlightControllerTest, LoggedInAndConfigured)
     this->runTests(tests);
 }
 
+TEST_F(HighlightControllerTest, IgnoreOwnDomain)
+{
+    this->configure(SETTINGS_DEFAULT, false, true, true);
+
+    Message message;
+    filters::RunContext ctx{
+        .message = message,
+        .channel = nullptr,
+    };
+    const auto highlights = [&](const QString &text) {
+        const QString sender = "someone";
+        const std::vector<TwitchBadge> badges;
+        return this->mockApplication->getHighlights()
+            ->check({
+                .args = {},
+                .twitchBadges = badges,
+                .senderName = sender,
+                .originalMessage = text,
+                .messageFlags = {},
+                .self = false,
+                .runContext = ctx,
+            })
+            .first;
+    };
+
+    EXPECT_TRUE(highlights("hi testaccount_420"));
+    EXPECT_TRUE(highlights("https://www.testaccount_420.com/a"));
+
+    // Changing the settings must take effect immediately.
+    this->mockApplication->settings.yourDomain = "https://testaccount_420.com/";
+    this->mockApplication->settings.blockDomainHighlights = true;
+    EXPECT_TRUE(highlights("hi testaccount_420"));
+    EXPECT_FALSE(highlights("https://www.testaccount_420.com/a"));
+    EXPECT_FALSE(highlights("testaccount_420.com"));
+    EXPECT_TRUE(highlights("testaccount_420 has testaccount_420.com"));
+    EXPECT_TRUE(highlights("https://testaccount_420.org"));
+
+    this->mockApplication->settings.blockDomainHighlights = false;
+    EXPECT_TRUE(highlights("testaccount_420.com"));
+}
+
 TEST_F(HighlightControllerTest, AnonEmpty)
 {
     this->configure(SETTINGS_ANON_EMPTY, true, true, true);

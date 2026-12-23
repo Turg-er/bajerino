@@ -10,14 +10,13 @@
 #include "common/WindowDescriptors.hpp"
 #include "controllers/recording/ChatRecordingController.hpp"
 #include "debug/AssertInGuiThread.hpp"
+#include "providers/twitch/ActivityChannel.hpp"
 #include "providers/twitch/TwitchChannel.hpp"
 #include "providers/youtube/YouTubeChatServer.hpp"
 #include "singletons/Fonts.hpp"
 #include "singletons/Settings.hpp"
 #include "singletons/Theme.hpp"
 #include "singletons/WindowManager.hpp"
-#include "util/MultiChannel.hpp"
-#include "util/QMagicEnum.hpp"
 #include "widgets/helper/ChannelView.hpp"
 #include "widgets/helper/NotebookTab.hpp"
 #include "widgets/Notebook.hpp"
@@ -134,17 +133,22 @@ Split *SplitContainer::appendNewSplit(bool openChannelNameDialog)
 {
     assertInGuiThread();
 
+    auto *previous = this->getSelectedSplit();
+    auto source = previous ? previous->getChannel() : nullptr;
     auto *split = new Split(this);
     this->insertSplit(split);
 
     if (openChannelNameDialog)
     {
-        split->showChangeChannelPopup("Open channel", true, [=, this](bool ok) {
-            if (!ok)
-            {
-                this->deleteSplit(split);
-            }
-        });
+        split->showChangeChannelPopup(
+            "Open channel", true,
+            [=, this](bool ok) {
+                if (!ok)
+                {
+                    this->deleteSplit(split);
+                }
+            },
+            std::move(source));
     }
 
     return split;
@@ -152,6 +156,7 @@ Split *SplitContainer::appendNewSplit(bool openChannelNameDialog)
 
 void SplitContainer::insertSplit(Split *split, InsertOptions &&options)
 {
+    activityfeed::Feed::layoutChanged();
     // Queue up save because: Split added
     getApp()->getWindows()->queueSave();
 
@@ -402,6 +407,7 @@ SplitContainer::Position SplitContainer::releaseSplit(Split *split)
         Q_EMIT recordings->stateChanged();
     }
 
+    activityfeed::Feed::layoutChanged();
     return position;
 }
 
@@ -872,25 +878,17 @@ void SplitContainer::popup()
         getApp()->getWindows()->createWindow(WindowType::Popup, {});
     auto *popupContainer = window.getNotebook().getOrAddSelectedPage();
 
-    QJsonObject encodedTab;
-    WindowManager::encodeTab(this, true, encodedTab);
-    TabDescriptor tab = TabDescriptor::loadFromJSON(encodedTab);
-
-    // custom title
-    if (!tab.customTitle_.isEmpty())
+    auto *tab = this->getTab();
+    if (tab->hasCustomTitle())
     {
-        popupContainer->getTab()->setCustomTitle(tab.customTitle_);
+        popupContainer->getTab()->setCustomTitle(tab->getCustomTitle());
     }
+    popupContainer->getTab()->setHighlightsEnabled(tab->hasHighlightsEnabled());
+    popupContainer->getTab()->setAlwaysShow(tab->alwaysShow());
 
-    // highlighting on new messages
-    popupContainer->getTab()->setHighlightsEnabled(tab.highlightsEnabled_);
-
-    popupContainer->getTab()->setAlwaysShow(tab.alwaysShow_);
-
-    // splits
-    if (tab.rootNode_)
+    if (!this->getSplits().empty())
     {
-        popupContainer->applyFromDescriptor(*tab.rootNode_);
+        popupContainer->applyFromDescriptor(this->buildDescriptor());
     }
 
     window.show();
@@ -920,6 +918,7 @@ NodeDescriptor SplitContainer::buildDescriptorRecursively(
         }
 
         SplitNodeDescriptor result(std::move(descriptor));
+        result.copySource = channel;
         result.flexH_ = currentNode->flexH_;
         result.flexV_ = currentNode->flexV_;
         return result;

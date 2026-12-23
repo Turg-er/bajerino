@@ -16,6 +16,10 @@
 #include <IrcMessage>
 #include <pajlada/signals/signal.hpp>
 #include <pajlada/signals/signalholder.hpp>
+#include <QHash>
+#include <QSet>
+#include <QTimer>
+#include <QVarLengthArray>
 
 #include <chrono>
 #include <functional>
@@ -84,7 +88,8 @@ public:
         const QString &channelID) = 0;
 
     virtual void dropSeventvChannel(const QString &userID,
-                                    const QString &emoteSetID) = 0;
+                                    const QString &emoteSetID,
+                                    const QString &roomID = {}) = 0;
 
     virtual void dropBttvChannel(const QString &channelID) = 0;
 
@@ -94,6 +99,7 @@ public:
     virtual ChannelPtr getMentionsChannel() const = 0;
     virtual ChannelPtr getLiveChannel() const = 0;
     virtual ChannelPtr getAutomodChannel() const = 0;
+    virtual ChannelPtr getActivityChannel() const = 0;
 
     virtual QString getLastUserThatWhisperedMe() const = 0;
     virtual void setLastUserThatWhisperedMe(const QString &user) = 0;
@@ -151,9 +157,12 @@ public:
      *
      * It's currently not possible to share emote sets among users,
      * but it's a commonly requested feature.
+     *
+     * If `roomID` is not empty, this also unsubscribes from the 7TV presence
+     * of that Twitch channel if it's not open anymore.
      */
-    void dropSeventvChannel(const QString &userID,
-                            const QString &emoteSetID) override;
+    void dropSeventvChannel(const QString &userID, const QString &emoteSetID,
+                            const QString &roomID = {}) override;
 
     void addFakeMessage(const QString &data) override;
 
@@ -188,6 +197,10 @@ public:
     bool isModeratorIn(const QString &broadcasterLogin) const override;
 
 private:
+    void forEachTwitchChannel(std::function<void(TwitchChannel &)> func);
+
+    void addGlobalConnectionNotice(const QString &messageText);
+
     Atomic<QString> lastUserThatWhisperedMe;
 
     const ChannelPtr whispersChannel;
@@ -203,6 +216,7 @@ public:
     ChannelPtr getMentionsChannel() const override;
     ChannelPtr getLiveChannel() const override;
     ChannelPtr getAutomodChannel() const override;
+    ChannelPtr getActivityChannel() const override;
 
     QString getLastUserThatWhisperedMe() const override;
     void setLastUserThatWhisperedMe(const QString &user) override;
