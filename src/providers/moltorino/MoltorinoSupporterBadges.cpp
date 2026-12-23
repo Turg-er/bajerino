@@ -42,7 +42,11 @@ using namespace Qt::StringLiterals;
 constexpr auto ENDPOINT = "https://api.moltorino.com/v2/badges";
 constexpr auto LEGACY_ENDPOINT = "https://api.moltorino.com/badges";
 constexpr auto CACHE_FILE = "moltorino-supporter-badges.json";
-constexpr int PASSIVE_REFRESH_THROTTLE_MS = 60000;
+// Badges rarely change. Refresh them seldom to not act as a heartbeat that
+// tells the server when a user is online.
+constexpr std::chrono::hours REFRESH_INTERVAL{6};
+constexpr qint64 PASSIVE_REFRESH_THROTTLE_MS =
+    std::chrono::milliseconds(REFRESH_INTERVAL).count() / 2;
 constexpr qsizetype MAX_PAYLOAD_BYTES =
     static_cast<const qsizetype>(8 * 1024 * 1024);
 constexpr int MAX_CATEGORIES = 64;
@@ -833,7 +837,15 @@ void MoltorinoSupporterBadges::initialize()
     this->initialized_ = true;
     this->loadLocalVanityLayouts();
     this->loadCache();
-    this->refreshNow();
+    // This also does the initial request if the badges are enabled.
+    getSettings()->showBadgesMoltorino.connect(
+        [this](bool enabled) {
+            if (enabled)
+            {
+                this->refreshNow();
+            }
+        },
+        this->signalHolder_);
 
     auto *timer = new QTimer(this);
     timer->setTimerType(Qt::VeryCoarseTimer);
@@ -841,7 +853,7 @@ void MoltorinoSupporterBadges::initialize()
                      &MoltorinoSupporterBadges::refreshPassive);
     QObject::connect(QCoreApplication::instance(),
                      &QCoreApplication::aboutToQuit, timer, &QTimer::stop);
-    timer->start(std::chrono::minutes(5));
+    timer->start(REFRESH_INTERVAL);
 }
 
 void MoltorinoSupporterBadges::refreshNow()
@@ -1084,7 +1096,7 @@ void MoltorinoSupporterBadges::refreshInternal(
 {
     assertInGuiThread();
 
-    if (isAppAboutToQuit())
+    if (isAppAboutToQuit() || !getSettings()->showBadgesMoltorino)
     {
         return;
     }

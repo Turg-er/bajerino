@@ -3,6 +3,7 @@
 #include "messages/Emote.hpp"
 
 #include <pajlada/signals/signal.hpp>
+#include <pajlada/signals/signalholder.hpp>
 #include <QByteArray>
 #include <QDateTime>
 #include <QObject>
@@ -120,6 +121,8 @@ private:
     std::optional<int> pendingMinimumVersion_;
     QString pendingGeneration_;
     QDateTime lastFetchAttempt_;
+
+    pajlada::Signals::SignalHolder signalHolder_;
 };
 
 }  // namespace chatterino
