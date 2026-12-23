@@ -5,6 +5,7 @@
 #include "common/QLogging.hpp"
 #include "messages/Emote.hpp"
 #include "messages/Image.hpp"
+#include "singletons/Settings.hpp"
 
 #include <QDateTime>
 #include <QJsonDocument>
@@ -105,7 +106,9 @@ std::vector<std::shared_ptr<const Emote>> WydiosBadges::getBadges(
 {
     const auto id = userID.string;
 
-    if (!validUserId(id))
+    // Each lookup tells Wydios which user we're seeing, so never send one
+    // unless the user enabled these badges.
+    if (!getSettings()->showBadgesWydios || !validUserId(id))
     {
         return {};
     }

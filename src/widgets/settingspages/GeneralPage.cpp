@@ -1415,13 +1415,16 @@ void GeneralPage::initLayout(GeneralPageView &layout)
         ->addTo(layout);
     SettingWidget::checkbox("Wydios", s.showBadgesWydios)
         ->addKeywords({"wydios", "wy"})
-        ->setTooltip("Badges from Wydios. Nothing is requested from Wydios "
-                     "while this is off.")
+        ->setTooltip("Badges from Wydios. While enabled, the Twitch IDs of "
+                     "users you see in chat are sent to api.wydios.de. "
+                     "Nothing is requested while this is off.")
         ->addTo(layout);
     SettingWidget::checkbox("Moltorino", s.showBadgesMoltorino)
         ->addKeywords({"moltorino", "supporter", "top donor", "developer"})
         ->setTooltip(
-            "Badges for Moltorino supporters, top donors, and developers")
+            "Badges for Moltorino supporters, top donors, and developers. "
+            "Nothing is requested from moltorino.com in the background while "
+            "this is off.")
         ->addTo(layout);
     layout.addSeparator();
     SettingWidget::checkbox("Show custom badge layouts",

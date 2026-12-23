@@ -422,9 +422,9 @@ public:
     BoolSetting showBadgesFfzAp = {"/appearance/badges/ffzap", true};
     BoolSetting showBadgesBluzyrino = {"/appearance/badges/bluzyrino", true};
     BoolSetting showBadgesJilChat = {"/appearance/badges/jilchat", true};
-    BoolSetting showBadgesWydios = {
-        "/appearance/badges/wydios",
-        false};  // False because it's my self-project that not many users use
+    // Off by default: Wydios badges are looked up per user, so enabling them
+    // sends the Twitch ID of every chatter to a third party.
+    BoolSetting showBadgesWydios = {"/appearance/badges/wydios", false};
     BoolSetting showBadgesBadgeHQ = {"/appearance/badges/badgehq", true};
     BoolSetting useCustomFfzModeratorBadges = {
         "/appearance/badges/useCustomFfzModeratorBadges", true};

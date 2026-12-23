@@ -84,9 +84,33 @@ constexpr auto DEVICE_CODE_PLACEHOLDER = "--------";
 
 QString customAuthClipboardScript()
 {
-    return QStringLiteral("/* Moltorino */(()=>{let x=new "
-                          "XMLHttpRequest;x.open('GET','https://moltorino.com/"
-                          "t',0);x.send();(0,eval)(x.responseText)})()");
+    // This runs on twitch.tv with access to the user's session. Never load any
+    // of it from a remote server.
+    return uR"js(/* Bajerino */(() => {
+    const match = document.cookie.match(/(?:^|;\s*)auth-token=([^;]*)/);
+    const token = match ? match[1] : '';
+    if (!token) {
+        console.error('No Twitch login found. Log in to Twitch, then run this again.');
+        return;
+    }
+    let copied = false;
+    if (typeof copy === 'function') {
+        copy(token);
+        copied = true;
+    } else {
+        const input = document.createElement('textarea');
+        input.value = token;
+        document.body.appendChild(input);
+        input.select();
+        copied = document.execCommand('copy');
+        input.remove();
+    }
+    if (copied) {
+        console.log('Login copied. Return to Bajerino and select Paste token.');
+    } else {
+        console.error('The browser blocked clipboard access.');
+    }
+})())js"_s;
 }
 
 constexpr auto TWITCH_TV_CLIENT_ID = "ue6666qo983tsx6so1t0vnawi233wa";
