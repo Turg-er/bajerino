@@ -1546,6 +1546,50 @@ float getTooltipScale(EmoteTooltipScale emoteTooltipScale)
     }
 }
 
+MessagePtr findReplyTargetInDirection(
+    const std::vector<MessageLayoutPtr> &messages, const MessagePtr &current,
+    ReplyTargetDirection direction)
+{
+    const auto isReplyable = [](const MessageLayoutPtr &layout) {
+        const auto status = layout->getMessagePtr()->isReplyable();
+        return status == Message::ReplyStatus::Replyable ||
+               status == Message::ReplyStatus::ReplyableWithThread;
+    };
+
+    if (current == nullptr)
+    {
+        if (direction == ReplyTargetDirection::Newer)
+        {
+            return nullptr;
+        }
+        const auto target = std::ranges::find_if(messages.rbegin(),
+                                                 messages.rend(), isReplyable);
+        return target == messages.rend() ? nullptr : (*target)->getMessagePtr();
+    }
+
+    const auto currentIt =
+        std::ranges::find_if(messages.rbegin(), messages.rend(),
+                             [&current](const MessageLayoutPtr &layout) {
+                                 return layout->getMessagePtr() == current;
+                             });
+    if (direction == ReplyTargetDirection::Older)
+    {
+        const auto begin = currentIt == messages.rend() ? messages.rbegin()
+                                                        : std::next(currentIt);
+        const auto target =
+            std::ranges::find_if(begin, messages.rend(), isReplyable);
+        return target == messages.rend() ? nullptr : (*target)->getMessagePtr();
+    }
+
+    if (currentIt == messages.rend())
+    {
+        return nullptr;
+    }
+    const auto target =
+        std::ranges::find_if(currentIt.base(), messages.end(), isReplyable);
+    return target == messages.end() ? nullptr : (*target)->getMessagePtr();
+}
+
 }  // namespace
 
 namespace chatterino {
@@ -1863,6 +1907,10 @@ void ChannelView::initializeScrollbar()
             this->layoutQueued_ = true;
         }
     });
+
+    std::ignore = this->scrollBar_->getDesiredValueChanged().connect([this] {
+        this->updateReplyNavigationScrollState();
+    });
 }
 
 void ChannelView::initializeSignals()
@@ -1882,6 +1930,7 @@ void ChannelView::initializeSignals()
 
     getSettings()->showLastMessageIndicator.connect(
         [this](auto, auto) {
+            this->updateScrollbarLastMessageMarker(this->getMessagesSnapshot());
             this->update();
         },
         this->signalHolder_);
@@ -2050,11 +2099,25 @@ Split *ChannelView::findParentSplit() const
     }
 
     auto *searchPopup = dynamic_cast<SearchPopup *>(this->parentWidget());
-    if (!searchPopup)
+    if (searchPopup)
     {
-        return nullptr;
+        return dynamic_cast<Split *>(searchPopup->parentWidget());
     }
-    return dynamic_cast<Split *>(searchPopup->parentWidget());
+
+    if (this->parentWidget() != nullptr)
+    {
+        if (this->parentWidget()->parentWidget() != nullptr)
+        {
+            auto *userInfoPopup = dynamic_cast<UserInfoPopup *>(
+                this->parentWidget()->parentWidget()->parentWidget());
+            if (userInfoPopup != nullptr)
+            {
+                split = userInfoPopup->getSplit();
+            }
+        }
+    }
+
+    return split;
 }
 
 bool ChannelView::pausable() const
@@ -2509,11 +2572,18 @@ void ChannelView::performLayout(bool causedByScrollbar, bool disableAnimation)
     this->followingScrollEdge_ = this->isAtFollowedEdge() ||
                                  (!this->showScrollBar_ && !causedByScrollbar);
 
+    // Do not follow new messages while navigating reply targets
+    if (this->replyNavigationTarget_ != nullptr)
+    {
+        this->followingScrollEdge_ = false;
+    }
+
     /// Layout visible messages
     this->layoutVisibleMessages(messages);
 
     /// Update scrollbar
     this->updateScrollbar(messages, causedByScrollbar, disableAnimation);
+    this->updateScrollbarLastMessageMarker(messages);
 
     this->goToBottom_->setText(this->followTop_
                                    ? QStringLiteral("More messages above")
@@ -2731,6 +2801,27 @@ void ChannelView::setVerticalOffset(int offset)
     }
 }
 
+void ChannelView::updateScrollbarLastMessageMarker(
+    const std::vector<MessageLayoutPtr> &messages)
+{
+    std::optional<qreal> markerPosition = std::nullopt;
+
+    if (getSettings()->showLastMessageIndicator &&
+        this->scrollBar_->isVisible() && this->lastReadMessage_)
+    {
+        const auto it = std::ranges::find(messages, this->lastReadMessage_);
+
+        if (it != messages.end())
+        {
+            // Draw the marker on the bottom edge of the message
+            markerPosition.emplace(
+                static_cast<qreal>(std::distance(messages.begin(), it) + 1));
+        }
+    }
+
+    this->scrollBar_->setLastMessageMarker(markerPosition);
+}
+
 void ChannelView::clearMessages()
 {
     this->setAutoModReviewSelectedKey({});
@@ -2810,6 +2901,7 @@ void ChannelView::resetMessageState()
     this->nukePreviewMessageIds_.clear();
     this->revealAutoModSelectionOnMaterialize_ = false;
     this->scrollBar_->clearHighlights();
+    this->scrollBar_->setLastMessageMarker(std::nullopt);
     this->scrollBar_->resetBounds();
     this->scrollBar_->setPageSize(0);
     this->scrollBar_->setMaximum(0);
@@ -2850,6 +2942,15 @@ bool ChannelView::isAtFollowedEdge() const
 {
     return this->followTop_ ? this->isLogicallyAtTop()
                             : this->isLogicallyAtBottom();
+}
+
+bool ChannelView::willBeAtFollowedEdge() const
+{
+    if (this->followTop_ || !this->showScrollBar_)
+    {
+        return this->isAtFollowedEdge();
+    }
+    return this->scrollBar_->getDesiredValue() >= this->scrollBar_->getBottom();
 }
 
 void ChannelView::scrollToFollowedEdge(bool animate)
@@ -3546,8 +3647,7 @@ void ChannelView::setChannel(const ChannelPtr &underlyingChannel,
         {
             const auto position =
                 std::ranges::find_if(snapshot, [&](const auto &message) {
-                    return message->serverReceivedTime >
-                           notice->serverReceivedTime;
+                    return message->timestamp > notice->timestamp;
                 });
             snapshot.insert(position, notice);
         }
@@ -3558,10 +3658,9 @@ void ChannelView::setChannel(const ChannelPtr &underlyingChannel,
     for (auto it = snapshot.crbegin(); it != snapshot.crend(); ++it)
     {
         if (*it && !(*it)->flags.has(MessageFlag::System) &&
-            (*it)->serverReceivedTime.isValid())
+            (*it)->timestamp.isValid())
         {
-            this->channel_->lastDate_ =
-                (*it)->serverReceivedTime.toLocalTime().date();
+            this->channel_->lastDate_ = (*it)->timestamp.toLocalTime().date();
             break;
         }
     }
@@ -5371,6 +5470,7 @@ void ChannelView::updateLastReadMessage()
         this->lastReadMessage_ = *lastMessage;
     }
 
+    this->updateScrollbarLastMessageMarker(this->getMessagesSnapshot());
     this->update();
 }
 
@@ -5873,6 +5973,97 @@ void ChannelView::scrollToMessageLayout(MessageLayout *layout,
     }
 }
 
+void ChannelView::setReplyNavigationTarget(const MessagePtr &target)
+{
+    if (this->replyNavigationTarget_ == target)
+    {
+        return;
+    }
+
+    const bool returnToLatestMessages =
+        target == nullptr && this->replyNavigationTarget_ != nullptr &&
+        this->returnToLatestMessagesAfterReplyNavigation_;
+    ++this->replyNavigationRevealGeneration_;
+    this->replyNavigationTarget_ = target;
+    this->revealReplyNavigationTarget_ = target != nullptr;
+    this->queueUpdate();
+
+    if (target == nullptr)
+    {
+        this->returnToLatestMessagesAfterReplyNavigation_ = false;
+        if (returnToLatestMessages)
+        {
+            QTimer::singleShot(0, this, [this] {
+                if (this->replyNavigationTarget_ == nullptr)
+                {
+                    this->scrollToFollowedEdge(
+                        getSettings()
+                            ->enableSmoothScrollingNewMessages.getValue());
+                }
+            });
+        }
+        return;
+    }
+}
+
+void ChannelView::clearReplyNavigationTarget()
+{
+    this->setReplyNavigationTarget(nullptr);
+}
+
+void ChannelView::updateReplyNavigationScrollState()
+{
+    if (this->replyNavigationTarget_ == nullptr ||
+        this->scrollingToReplyNavigationTarget_)
+    {
+        return;
+    }
+
+    ++this->replyNavigationRevealGeneration_;
+    this->revealReplyNavigationTarget_ = false;
+    this->returnToLatestMessagesAfterReplyNavigation_ =
+        this->willBeAtFollowedEdge();
+}
+
+qreal ChannelView::scrollPositionForReplyTarget(
+    const std::vector<MessageLayoutPtr> &messages, size_t targetIndex,
+    int visibleHeight)
+{
+    auto remainingHeight = visibleHeight;
+    while (targetIndex > 0)
+    {
+        const auto height = std::max(1, messages[targetIndex]->getHeight());
+        if (remainingHeight < height)
+        {
+            break;
+        }
+        remainingHeight -= height;
+        --targetIndex;
+    }
+
+    const auto height = std::max(1, messages[targetIndex]->getHeight());
+    const auto fraction = std::clamp(
+        1.0 - (static_cast<qreal>(remainingHeight) / height), 0.0, 1.0);
+    return this->scrollBar_->getMinimum() + static_cast<qreal>(targetIndex) +
+           fraction;
+}
+
+void ChannelView::queueReplyNavigationTargetScroll(qreal position)
+{
+    this->revealReplyNavigationTarget_ = false;
+    const auto generation = ++this->replyNavigationRevealGeneration_;
+    QTimer::singleShot(0, this, [this, generation, position] {
+        if (this->replyNavigationTarget_ == nullptr ||
+            generation != this->replyNavigationRevealGeneration_)
+        {
+            return;
+        }
+        this->scrollingToReplyNavigationTarget_ = true;
+        this->scrollBar_->setDesiredValue(position);
+        this->scrollingToReplyNavigationTarget_ = false;
+    });
+}
+
 void ChannelView::paintEvent(QPaintEvent *event)
 {
     //    BenchmarkGuard benchmark("paint");
@@ -5984,7 +6175,6 @@ void ChannelView::drawMessages(QPainter &painter, const QRegion &area)
         .preferences = messagePreferences,
 
         .canvasWidth = this->width(),
-        .isWindowFocused = this->window() == QApplication::activeWindow(),
         .isMentions = this->underlyingChannel_ ==
                       getApp()->getTwitch()->getMentionsChannel(),
 
@@ -6008,12 +6198,41 @@ void ChannelView::drawMessages(QPainter &painter, const QRegion &area)
         .hoverAnimateOnly = this->hoverAnimateOnly_,
     };
     bool showLastMessageIndicator = getSettings()->showLastMessageIndicator;
+    bool replyNavigationTargetFound = false;
+    std::optional<qreal> replyNavigationTargetScrollPosition;
 
     QRegion animationRegion;
     QRegion selfTimedAnimationRegion;
     for (; ctx.messageIndex < messagesSnapshot.size(); ++ctx.messageIndex)
     {
         MessageLayout *layout = messagesSnapshot[ctx.messageIndex].get();
+
+        // If we have selected a new reply target with reply navigation hotkeys,
+        // check whether it needs to be revealed
+        if (this->revealReplyNavigationTarget_ &&
+            layout->getMessagePtr() == this->replyNavigationTarget_)
+        {
+            replyNavigationTargetFound = true;
+            const auto visibleBottom = this->goToBottom_->isVisible()
+                                           ? this->goToBottom_->geometry().top()
+                                           : this->height();
+            const auto targetHeight = layout->getHeight();
+
+            // Align targets above the view and oversized targets to the top.
+            if (ctx.y < 0 || (targetHeight > visibleBottom && ctx.y != 0))
+            {
+                replyNavigationTargetScrollPosition =
+                    this->scrollBar_->getMinimum() +
+                    static_cast<qreal>(ctx.messageIndex);
+            }
+            else if (targetHeight <= visibleBottom &&
+                     ctx.y + targetHeight > visibleBottom)
+            {
+                replyNavigationTargetScrollPosition =
+                    this->scrollPositionForReplyTarget(
+                        messagesSnapshot, ctx.messageIndex, visibleBottom);
+            }
+        }
 
         if (showLastMessageIndicator)
         {
@@ -6065,6 +6284,22 @@ void ChannelView::drawMessages(QPainter &painter, const QRegion &area)
                     this->highlightedMessage_ = nullptr;
                 }
             }
+
+            // Outline the target selected through reply hotkey navigation
+            if (layout->getMessagePtr() == this->replyNavigationTarget_)
+            {
+                const auto penWidth = std::max(1.0, 2.0 * this->scale());
+                painter.save();
+                painter.setPen(QPen(this->theme->accent, penWidth));
+                painter.setBrush(Qt::NoBrush);
+                painter.drawRect(QRectF{
+                    penWidth / 2,
+                    ctx.y + (penWidth / 2),
+                    layout->getWidth() - penWidth,
+                    layout->getHeight() - penWidth,
+                });
+                painter.restore();
+            }
         }
 
         ctx.y += layout->getHeight();
@@ -6101,6 +6336,36 @@ void ChannelView::drawMessages(QPainter &painter, const QRegion &area)
     }
 
     this->updateMessageCaches(messagesSnapshot, start, end);
+
+    // If we have a reply navigation target to reveal, do it after drawing so
+    // the scrollbar is not changed while iterating over message layouts
+    if (!this->revealReplyNavigationTarget_)
+    {
+        return;
+    }
+
+    this->revealReplyNavigationTarget_ = false;
+    if (replyNavigationTargetScrollPosition)
+    {
+        this->queueReplyNavigationTargetScroll(
+            *replyNavigationTargetScrollPosition);
+    }
+    else if (this->replyNavigationTarget_ != nullptr &&
+             !replyNavigationTargetFound)
+    {
+        // The target is outside the drawn range, so align it to the top
+        const auto target = std::ranges::find_if(
+            messagesSnapshot, [this](const MessageLayoutPtr &layout) {
+                return layout->getMessagePtr() == this->replyNavigationTarget_;
+            });
+        if (target != messagesSnapshot.end())
+        {
+            const auto targetIndex = static_cast<qreal>(
+                std::distance(messagesSnapshot.begin(), target));
+            this->queueReplyNavigationTargetScroll(
+                this->scrollBar_->getMinimum() + targetIndex);
+        }
+    }
 }
 
 MessageLayoutContext ChannelView::makeLayoutContext(const Message &message,
@@ -6510,7 +6775,12 @@ void ChannelView::mouseMoveEvent(QMouseEvent *event)
     const auto *emoteElement = dynamic_cast<const EmoteElement *>(element);
     const auto *layeredEmoteElement =
         dynamic_cast<const LayeredEmoteElement *>(element);
-    bool isNotEmote = emoteElement == nullptr && layeredEmoteElement == nullptr;
+    const auto *scalingImageElement =
+        dynamic_cast<const ScalingImageElement *>(element);
+    bool isEmoteOrTwitchGif =
+        emoteElement != nullptr || layeredEmoteElement != nullptr ||
+        (scalingImageElement != nullptr &&
+         element->getFlags().has(MessageElementFlag::TwitchGif));
 
     QString tooltip = hoverLayoutElement->getFragmentTooltip(relativePos);
     const bool isFragmentTooltip = !tooltip.isEmpty();
@@ -6530,8 +6800,8 @@ void ChannelView::mouseMoveEvent(QMouseEvent *event)
     }
 
     if (tooltip.isEmpty() ||
-        (!isFragmentTooltip && !isPaintTooltip && isLinkValid && isNotEmote &&
-         !getSettings()->linkInfoTooltip))
+        (!isFragmentTooltip && !isPaintTooltip && isLinkValid &&
+         !isEmoteOrTwitchGif && !getSettings()->linkInfoTooltip))
     {
         this->hideTooltip();
     }
@@ -8880,6 +9150,14 @@ bool ChannelView::setInputReply(const MessagePtr &message)
 {
     assertInGuiThread();
 
+    // Replies selected without the navigation hotkeys do not keep the
+    // keyboard-selected target active.
+    ++this->replyNavigationRevealGeneration_;
+    this->replyNavigationTarget_.reset();
+    this->revealReplyNavigationTarget_ = false;
+    this->returnToLatestMessagesAfterReplyNavigation_ = false;
+    this->queueUpdate();
+
     if (message == nullptr || this->split_ == nullptr)
     {
         return false;
@@ -8953,6 +9231,37 @@ bool ChannelView::setInputReply(const MessagePtr &message)
 
     this->split_->setInputReply(message, chan);
     return true;
+}
+
+void ChannelView::navigateReplyTarget(const MessagePtr &current,
+                                      ReplyTargetDirection direction)
+{
+    if (!this->canReplyToMessages() || this->split_ == nullptr)
+    {
+        return;
+    }
+
+    const auto target = findReplyTargetInDirection(this->getMessagesSnapshot(),
+                                                   current, direction);
+    if (target != nullptr)
+    {
+        const bool returnToLatestMessages =
+            this->replyNavigationTarget_ != nullptr
+                ? this->returnToLatestMessagesAfterReplyNavigation_
+                : this->willBeAtFollowedEdge();
+
+        this->setInputReply(target);
+        this->setReplyNavigationTarget(target);
+        this->returnToLatestMessagesAfterReplyNavigation_ =
+            returnToLatestMessages;
+        return;
+    }
+
+    if (direction == ReplyTargetDirection::Newer && current != nullptr)
+    {
+        this->split_->setInputReply(nullptr, {});
+        this->clearReplyNavigationTarget();
+    }
 }
 
 void ChannelView::showReplyThreadPopup(const MessagePtr &message)

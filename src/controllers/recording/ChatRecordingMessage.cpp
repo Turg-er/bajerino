@@ -101,7 +101,7 @@ MessagePtrMut makeSavedMessage(const QString &path, qint64 messages,
     MessageBuilder builder;
     builder->flags.set(MessageFlag::System, MessageFlag::DoNotLog,
                        MessageFlag::DoNotTriggerNotification);
-    builder->serverReceivedTime = QDateTime::currentDateTimeUtc();
+    builder->timestamp = QDateTime::currentDateTimeUtc();
     builder.emplace<TimestampElement>();
     const auto add = [&](const QString &text, MessageColor color,
                          FontStyle style = FontStyle::ChatMedium) {
@@ -308,24 +308,24 @@ QJsonObject normalizeMessage(const Channel &channel, const Message &message,
     {
         metadata.insert("sharedChatSourceId", message.sharedChatSourceId);
     }
-    return {{"recordType",
-             message.flags.has(MessageFlag::System) ? "event" : "message"},
-            {"id", message.id},
-            {"source", source},
-            {"createdAt",
-             message.serverReceivedTime.toUTC().toString(Qt::ISODateWithMs)},
-            {"text", originalText},
-            {"author", QJsonObject{{"id", message.userID},
-                                   {"login", message.loginName},
-                                   {"displayName", message.displayName},
-                                   {"color", message.usernameColor.isValid()
-                                                 ? message.usernameColor.name()
-                                                 : QString{}}}},
-            {"metadata", metadata},
-            {"spans", spans},
-            {"assets", assets},
-            {"badges", badges},
-            {"nativeBadges", nativeBadges}};
+    return {
+        {"recordType",
+         message.flags.has(MessageFlag::System) ? "event" : "message"},
+        {"id", message.id},
+        {"source", source},
+        {"createdAt", message.timestamp.toUTC().toString(Qt::ISODateWithMs)},
+        {"text", originalText},
+        {"author", QJsonObject{{"id", message.userID},
+                               {"login", message.loginName},
+                               {"displayName", message.displayName},
+                               {"color", message.usernameColor.isValid()
+                                             ? message.usernameColor.name()
+                                             : QString{}}}},
+        {"metadata", metadata},
+        {"spans", spans},
+        {"assets", assets},
+        {"badges", badges},
+        {"nativeBadges", nativeBadges}};
 }
 
 QJsonObject normalizeTwitch(const Channel &channel, const Message &message,

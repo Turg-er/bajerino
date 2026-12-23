@@ -63,8 +63,6 @@ public:
     void setInLastRow(bool value);
     void setTabLocation(NotebookTabLocation location);
     void setVisibleEdgeFlags(bool first, bool last);
-    void setAlwaysVisible(bool value);
-    bool isAlwaysVisible() const;
 
     /**
      * @brief Sets the live status of this tab
@@ -103,6 +101,8 @@ public:
     void newHighlightSourceAdded(const ChannelView &channelViewSource);
     bool hasHighlightsEnabled() const;
     HighlightState highlightState() const;
+    void setAlwaysShow(bool value);
+    bool alwaysShow() const;
 
     void moveAnimated(QPoint targetPos, bool animated = true);
 
@@ -223,10 +223,11 @@ private:
     bool highlightEnabled_ = true;
     QAction *highlightNewMessagesAction_{};
 
+    bool alwaysShow_ = false;
+    QAction *alwaysShowAction_{};
+
     bool isLive_{};
     bool isRerun_{};
-    bool alwaysVisible_{};
-    QAction *alwaysVisibleAction_{};
 
     int growWidth_ = 0;
     QSize computedMinimumSize;

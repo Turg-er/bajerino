@@ -90,6 +90,7 @@
 #include "widgets/Notebook.hpp"
 #include "widgets/Scrollbar.hpp"
 #include "widgets/splits/Split.hpp"
+#include "widgets/splits/SplitInput.hpp"
 #include "widgets/TooltipWidget.hpp"
 #include "widgets/Window.hpp"
 
@@ -1233,19 +1234,19 @@ bool checkUsercardMessage(const QString &userName, const QString &userID,
 QDate usercardMessageDate(const MessagePtr &message)
 {
     if (!message || message->flags.has(MessageFlag::System) ||
-        !message->serverReceivedTime.isValid())
+        !message->timestamp.isValid())
     {
         return {};
     }
 
-    return message->serverReceivedTime.toLocalTime().date();
+    return message->timestamp.toLocalTime().date();
 }
 
 MessagePtr makeUsercardDateSeparator(const QDate &date)
 {
     auto separator = std::const_pointer_cast<Message>(makeSystemMessage(
         QLocale().toString(date, QLocale::LongFormat), QTime(0, 0)));
-    separator->serverReceivedTime =
+    separator->timestamp =
         QDateTime(date, QTime(0, 0), QTimeZone::systemTimeZone());
     return separator;
 }
@@ -1481,7 +1482,7 @@ MessagePtr makeUsercardModLogMessage(const GqlUsercardMessage &message,
     builder->messageText = body;
     builder->searchText = displayName + u": "_s + body;
     builder->channelName = channelName;
-    builder->serverReceivedTime = sentAt;
+    builder->timestamp = sentAt;
     builder->usernameColor = color;
     builder->flags.set(MessageFlag::DoNotLog,
                        MessageFlag::DoNotTriggerNotification);
@@ -1513,14 +1514,14 @@ QDateTime oldestUsercardMessageTime(const ChannelPtr &channel)
     for (const auto &message : channel->getMessageSnapshot())
     {
         if (message == nullptr || message->flags.has(MessageFlag::System) ||
-            !message->serverReceivedTime.isValid())
+            !message->timestamp.isValid())
         {
             continue;
         }
 
-        if (!oldest.isValid() || message->serverReceivedTime < oldest)
+        if (!oldest.isValid() || message->timestamp < oldest)
         {
-            oldest = message->serverReceivedTime;
+            oldest = message->timestamp;
         }
     }
 
@@ -2347,6 +2348,8 @@ UserInfoPopup::UserInfoPopup(bool closeAutomatically, Split *split)
     auto user = layout.emplace<QHBoxLayout>().withoutMargin();
     {
         user->addStretch(1);
+        auto whisper = user.emplace<LabelButton>("Whisper", this)
+                           .assign(&this->ui_.whisperLabel);
         auto usercard = user.emplace<LabelButton>("Usercard", this)
                             .assign(&this->ui_.usercardLabel);
         auto comments = user.emplace<LabelButton>("Comments", this)
@@ -2472,6 +2475,18 @@ UserInfoPopup::UserInfoPopup(bool closeAutomatically, Split *split)
         QObject::connect(
             crossUnbanAction.getElement(), &Button::leftClicked, this, [this] {
                 this->runCrossAction(QStringLiteral("/crossunban"));
+            });
+
+        QObject::connect(
+            whisper.getElement(), &Button::leftClicked, this, [this] {
+                if (this->userName_.isEmpty() || this->split_ == nullptr)
+                {
+                    return;
+                }
+
+                this->split_->getInput().setWhisperTarget(this->userName_);
+                this->split_->window()->activateWindow();
+                this->split_->setFocus(Qt::MouseFocusReason);
             });
 
         QObject::connect(mod.getElement(), &Button::leftClicked, [this] {
@@ -3165,12 +3180,12 @@ bool UserInfoPopup::updateTargetModerationStatusFromMessage(
     }
 
     if (this->targetModerationTime_.isValid() &&
-        (!message->serverReceivedTime.isValid() ||
-         message->serverReceivedTime <= this->targetModerationTime_))
+        (!message->timestamp.isValid() ||
+         message->timestamp <= this->targetModerationTime_))
     {
         return false;
     }
-    this->targetModerationTime_ = message->serverReceivedTime;
+    this->targetModerationTime_ = message->timestamp;
     const bool moderator = messageHasTwitchBadge(*message, u"moderator") ||
                            messageHasTwitchBadge(*message, u"lead_moderator");
     bool changed = this->isMod_ != moderator;
@@ -3373,6 +3388,8 @@ void UserInfoPopup::resetTargetState()
             !this->isYouTube_ && !this->isTikTok_ && !this->isKick_ &&
             getSettings()->showPronouns);
     }
+    this->ui_.whisperLabel->setVisible(!this->isYouTube_ && !this->isTikTok_ &&
+                                       !this->isKick_);
     this->ui_.usercardLabel->setText("Usercard");
     this->ui_.usercardLabel->setToolTip({});
     for (auto *menu : this->findChildren<QMenu *>())
@@ -4198,6 +4215,11 @@ void UserInfoPopup::showActivityPage(ActivityPage page)
     {
         this->ui_.badgesView->deactivate();
     }
+}
+
+Split *UserInfoPopup::getSplit() const
+{
+    return this->split_;
 }
 
 void UserInfoPopup::updateLatestMessages()
@@ -6719,6 +6741,12 @@ void UserInfoPopup::refreshIdentityBadges()
                 }
                 for (const auto &badge : identityMessage->twitchBadges)
                 {
+                    // For shared messages, `twitchBadges` includes the
+                    // authority badges from the source channel.
+                    if (identityMessage->isSourceOnlyBadge(badge))
+                    {
+                        continue;
+                    }
                     appendTwitchBadge(badge, {});
                 }
 

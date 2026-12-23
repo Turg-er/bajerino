@@ -34,6 +34,7 @@
 #include "util/CustomPlayer.hpp"
 #include "util/IncognitoBrowser.hpp"
 #include "util/MultiChannel.hpp"
+#include "util/QMagicEnumTagged.hpp"
 #include "util/StreamLink.hpp"
 #include "widgets/ChatterListWidget.hpp"
 #include "widgets/dialogs/SelectChannelDialog.hpp"
@@ -51,6 +52,7 @@
 #include "widgets/OverlayWindow.hpp"
 #include "widgets/Scrollbar.hpp"
 #include "widgets/splits/DraggedSplit.hpp"
+#include "widgets/splits/KickPredictionWidget.hpp"
 #include "widgets/splits/PinnedMessageWidget.hpp"
 #include "widgets/splits/SplitContainer.hpp"
 #include "widgets/splits/SplitHeader.hpp"
@@ -179,6 +181,19 @@ void showTutorialVideo(QWidget *parent, const QString &source,
     movie->start();
     window->getLayoutContainer()->setLayout(layout);
     window->show();
+}
+
+void openStreamUrl(const QString &url)
+{
+    if (getSettings()->openLinksIncognito &&
+        getSettings()->openStreamsIncognito && supportsIncognitoLinks())
+    {
+        openLinkIncognito(url);
+    }
+    else
+    {
+        QDesktopServices::openUrl(QUrl(url));
+    }
 }
 }  // namespace
 
@@ -613,7 +628,9 @@ bool Split::hasVisibleBanner() const
 {
     return (this->pinnedBanner_ && this->pinnedBanner_->isVisible()) ||
            (this->predictionBanner_ && this->predictionBanner_->isVisible()) ||
-           (this->pollBanner_ && this->pollBanner_->isVisible());
+           (this->pollBanner_ && this->pollBanner_->isVisible()) ||
+           (this->kickPredictionBanner_ &&
+            this->kickPredictionBanner_->isVisible());
 }
 
 void Split::refreshInputState(const QString &inputText)
@@ -718,6 +735,33 @@ PollBanner *Split::ensurePollBanner()
     });
 
     return banner;
+}
+
+KickPredictionWidget *Split::ensureKickPredictionBanner()
+{
+    if (this->kickPredictionBanner_ != nullptr)
+    {
+        return this->kickPredictionBanner_;
+    }
+
+    auto *banner = new KickPredictionWidget(this);
+    this->applyScaleToLazyChild(banner);
+    this->vbox_->insertWidget(this->vbox_->indexOf(this->view_), banner);
+    this->kickPredictionBanner_ = banner;
+
+    return banner;
+}
+
+void Split::setKickPredictionChannel(KickChannel *channel)
+{
+    if (channel != nullptr)
+    {
+        this->ensureKickPredictionBanner()->setChannel(channel);
+    }
+    else if (this->kickPredictionBanner_ != nullptr)
+    {
+        this->kickPredictionBanner_->setChannel(nullptr);
+    }
 }
 
 void Split::cycleBannerSelection()
@@ -1066,6 +1110,7 @@ void Split::updateChannelConnections()
         const auto *active = mc->activeChannel();
         if (active == nullptr)
         {
+            this->setKickPredictionChannel(nullptr);
             return;
         }
         channel = active->channel.get();
@@ -1073,6 +1118,7 @@ void Split::updateChannelConnections()
 
     auto *tc = dynamic_cast<TwitchChannel *>(channel);
     auto *kc = dynamic_cast<KickChannel *>(channel);
+    this->setKickPredictionChannel(kc);
     auto *youtube = dynamic_cast<YouTubeChannel *>(channel);
     if (auto *tiktok = dynamic_cast<TikTokChannel *>(channel))
     {
@@ -1959,6 +2005,16 @@ SplitInput &Split::getInput()
     return *this->ensureInput();
 }
 
+KickPredictionWidget *Split::getKickPredictionBanner() const
+{
+    return const_cast<Split *>(this)->ensureKickPredictionBanner();
+}
+
+void Split::toggleKickPredictionBanner()
+{
+    this->ensureKickPredictionBanner()->toggleUserShown();
+}
+
 void Split::updateInputPlaceholder()
 {
     if (this->input_ == nullptr)
@@ -2543,15 +2599,7 @@ void Split::openChannelInBrowserPlayer(const ChannelPtr &channel)
 {
     if (auto *twitchChannel = dynamic_cast<TwitchChannel *>(channel.get()))
     {
-        const auto playerUrl = TWITCH_PLAYER_URL.arg(twitchChannel->getName());
-        if (getSettings()->openLinksIncognito && supportsIncognitoLinks())
-        {
-            openLinkIncognito(playerUrl);
-        }
-        else
-        {
-            QDesktopServices::openUrl(QUrl(playerUrl));
-        }
+        openStreamUrl(TWITCH_PLAYER_URL.arg(twitchChannel->getName()));
     }
 }
 
@@ -3047,8 +3095,7 @@ void Split::openInBrowser()
 
     if (auto *twitchChannel = dynamic_cast<TwitchChannel *>(channel.get()))
     {
-        QDesktopServices::openUrl("https://www.twitch.tv/" +
-                                  twitchChannel->getName());
+        openStreamUrl("https://www.twitch.tv/" + twitchChannel->getName());
     }
     else if (auto *kc = dynamic_cast<KickChannel *>(channel.get()))
     {
@@ -3338,65 +3385,7 @@ SplitDescriptor Split::buildDescriptor() const
     descriptor.autoModChannelFilter_ = this->getAutoModChannelFilter();
     descriptor.filters_ = this->getFilters();
     descriptor.spellCheckOverride = this->checkSpellingOverride();
-
-    auto chan = this->getIndirectChannel();
-    descriptor.type_ = qmagicenum::enumNameString(chan.getType());
-    switch (chan.getType())
-    {
-        case Channel::Type::Twitch: {
-            descriptor.channelName_ = chan.get()->getName();
-            if (auto *tc = dynamic_cast<TwitchChannel *>(chan.get().get()))
-            {
-                descriptor.twitchChannelMode_ = tc->modeOverride();
-            }
-        }
-        break;
-
-        case Channel::Type::YouTube:
-        case Channel::Type::TikTok:
-        case Channel::Type::Misc:
-            descriptor.channelName_ = chan.get()->getName();
-            break;
-
-        case Channel::Type::Kick: {
-            descriptor.channelName_ = chan.get()->getName();
-            auto *kc = dynamic_cast<KickChannel *>(chan.get().get());
-            if (kc)
-            {
-                descriptor.kickChannelID = kc->channelID();
-                descriptor.kickRoomID = kc->roomID();
-                descriptor.kickUserID = kc->userID();
-            }
-        }
-        break;
-
-        case Channel::Type::Multi: {
-            descriptor.channelName_ = chan.get()->getName();
-            auto *mc = dynamic_cast<MultiChannel *>(chan.get().get());
-            if (mc)
-            {
-                for (const auto &child : mc->channels())
-                {
-                    descriptor.children.emplace_back(child.descriptor());
-                }
-                descriptor.mcIndicator = mc->indicatorMode();
-                descriptor.mcIndex = mc->activeChannelIndex();
-            }
-        }
-        break;
-
-        case Channel::Type::TwitchWhispers:
-        case Channel::Type::TwitchWatching:
-        case Channel::Type::TwitchMentions:
-        case Channel::Type::TwitchLive:
-        case Channel::Type::TwitchAutomod:
-
-        // FIXME: Remove these (#5703)
-        case Channel::Type::None:
-        case Channel::Type::Direct:
-        case Channel::Type::TwitchEnd:
-            break;
-    }
+    descriptor.setChannel(this->getIndirectChannel());
 
     return descriptor;
 }

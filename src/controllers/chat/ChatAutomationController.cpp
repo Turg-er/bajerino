@@ -73,8 +73,8 @@ QString channelKey(QString name)
 
 bool hasBadge(const Message &message, QStringView key)
 {
-    return std::ranges::any_of(message.twitchBadges, [key](const auto &badge) {
-        return badge.key_ == key;
+    return std::ranges::any_of(message.twitchBadges, [&](const auto &badge) {
+        return badge.key_ == key && !message.isSourceOnlyBadge(badge);
     });
 }
 

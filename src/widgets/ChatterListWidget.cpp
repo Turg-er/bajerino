@@ -335,6 +335,10 @@ std::uint8_t rolesFromMessage(const Message &message, bool useBadges)
     std::uint8_t roles = NoRole;
     for (const auto &badge : message.twitchBadges)
     {
+        if (message.isSourceOnlyBadge(badge))
+        {
+            continue;
+        }
         if (badge.key_ == QStringLiteral("broadcaster"))
         {
             roles |= BroadcasterRole;

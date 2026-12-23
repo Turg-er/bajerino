@@ -13,7 +13,7 @@
 #include "providers/twitch/TwitchIrcServer.hpp"
 #include "providers/youtube/YouTubeChatServer.hpp"
 #include "util/MultiChannel.hpp"
-#include "util/QMagicEnum.hpp"
+#include "util/QMagicEnumTagged.hpp"
 #include "widgets/Window.hpp"
 
 #include <QFile>
@@ -303,7 +303,8 @@ IndirectChannel SplitDescriptor::decodeChannel() const
 {
     assertInGuiThread();
 
-    auto type = qmagicenum::enumCast<Channel::Type>(this->type_);
+    auto type =
+        qmagicenum::SerializedName::enumCast<Channel::Type>(this->type_);
     if (!type)
     {
         return Channel::getEmpty();
@@ -384,6 +385,67 @@ IndirectChannel SplitDescriptor::decodeChannel() const
     }
 
     return Channel::getEmpty();
+}
+
+void SplitDescriptor::setChannel(const IndirectChannel &chan)
+{
+    this->type_ = qmagicenum::SerializedName::enumNameString(chan.getType());
+    switch (chan.getType())
+    {
+        case Channel::Type::Twitch: {
+            this->channelName_ = chan.get()->getName();
+            if (auto *tc = dynamic_cast<TwitchChannel *>(chan.get().get()))
+            {
+                this->twitchChannelMode_ = tc->modeOverride();
+            }
+        }
+        break;
+
+        case Channel::Type::YouTube:
+        case Channel::Type::TikTok:
+        case Channel::Type::Misc:
+            this->channelName_ = chan.get()->getName();
+            break;
+
+        case Channel::Type::Kick: {
+            this->channelName_ = chan.get()->getName();
+            auto *kc = dynamic_cast<KickChannel *>(chan.get().get());
+            if (kc)
+            {
+                this->kickChannelID = kc->channelID();
+                this->kickRoomID = kc->roomID();
+                this->kickUserID = kc->userID();
+            }
+        }
+        break;
+
+        case Channel::Type::Multi: {
+            this->channelName_ = chan.get()->getName();
+            auto *mc = dynamic_cast<MultiChannel *>(chan.get().get());
+            if (mc)
+            {
+                for (const auto &child : mc->channels())
+                {
+                    this->children.emplace_back(child.descriptor());
+                }
+                this->mcIndicator = mc->indicatorMode();
+                this->mcIndex = mc->activeChannelIndex();
+            }
+        }
+        break;
+
+        case Channel::Type::TwitchWhispers:
+        case Channel::Type::TwitchWatching:
+        case Channel::Type::TwitchMentions:
+        case Channel::Type::TwitchLive:
+        case Channel::Type::TwitchAutomod:
+
+        // FIXME: Remove these (#5703)
+        case Channel::Type::None:
+        case Channel::Type::Direct:
+        case Channel::Type::TwitchEnd:
+            break;
+    }
 }
 
 SplitNodeDescriptor::SplitNodeDescriptor(SplitDescriptor descriptor)
@@ -491,7 +553,9 @@ TabDescriptor TabDescriptor::loadFromJSON(const QJsonObject &tabObj)
     // Load tab "highlightsEnabled" state
     tab.highlightsEnabled_ = tabObj.value("highlightsEnabled").toBool(true);
 
-    tab.alwaysVisible_ = tabObj.value("alwaysVisible").toBool(false);
+    // "alwaysVisible" was used by Bajerino before Chatterino added "alwaysShow"
+    tab.alwaysShow_ = tabObj.value("alwaysShow")
+                          .toBool(tabObj.value("alwaysVisible").toBool(false));
 
     QJsonObject splitRoot = tabObj.value("splits2").toObject();
 

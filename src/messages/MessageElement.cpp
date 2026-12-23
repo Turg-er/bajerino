@@ -554,8 +554,10 @@ void EmoteElement::addToContainer(MessageLayoutContainer &container,
     {
         const auto imageScale =
             renderTwitchGif ? (getSettings()->highQualityTwitchGifs ? 2.F : 1.F)
-            : renderGigantified ? 3.F
-                                : container.getImageScale();
+            : renderGigantified
+                ? container.getImageScale() *
+                      getSettings()->gigantifiedEmoteScale.getValue()
+                : container.getImageScale();
         const auto scaleMode = renderGigantified || renderTwitchGif
                                    ? ImageSet::ScaleMode::Exact
                                    : ImageSet::ScaleMode::Emote;
@@ -612,7 +614,9 @@ void EmoteElement::addToContainer(MessageLayoutContainer &container,
                 }
 
                 const auto logicalSize = std::min<qreal>(
-                    GIGANTIFIED_LOGICAL_SIZE * container.getScale(),
+                    GIGANTIFIED_BASE_LOGICAL_SIZE *
+                        getSettings()->gigantifiedEmoteScale.getValue() *
+                        container.getScale(),
                     std::max<qreal>(1.0, container.remainingWidth()));
                 size = QSizeF(logicalSize, logicalSize);
             }
@@ -3211,6 +3215,46 @@ std::unique_ptr<MessageElement> ScalingImageElement::clone() const
 {
     auto elem = std::make_unique<ScalingImageElement>(
         this->images_, this->getFlags(), this->copyText_);
+    elem->cloneFrom(*this);
+    return elem;
+}
+
+TwitchGifElement::TwitchGifElement(ImageSet images, QString copyText)
+    : ScalingImageElement(std::move(images), MessageElementFlag::TwitchGif,
+                          std::move(copyText))
+{
+}
+
+void TwitchGifElement::addToContainer(MessageLayoutContainer &container,
+                                      const MessageLayoutContext &ctx)
+{
+    if (!this->matchesFlags(ctx.flags))
+    {
+        return;
+    }
+
+    const auto scale = getSettings()->twitchGifScale.getValue();
+    const auto &image =
+        this->images().getImageOrLoaded(container.getImageScale() * scale);
+    if (image->isEmpty())
+    {
+        return;
+    }
+
+    auto size = image->size() * container.getScale() * scale;
+    // Scale down to fit within the split
+    if (size.width() > container.remainingWidth())
+    {
+        size *= container.remainingWidth() / size.width();
+    }
+
+    container.addElement(new ImageLayoutElement(*this, image, size));
+}
+
+std::unique_ptr<MessageElement> TwitchGifElement::clone() const
+{
+    auto elem =
+        std::make_unique<TwitchGifElement>(this->images(), this->copyText());
     elem->cloneFrom(*this);
     return elem;
 }

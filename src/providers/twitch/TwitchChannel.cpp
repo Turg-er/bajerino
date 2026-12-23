@@ -908,9 +908,9 @@ MessagePtr makeChatWarningMessage(const TwitchChannel &channel,
     builder.message().displayName = u"Moltorino"_s;
     builder.message().localizedName = u"Moltorino"_s;
     builder.message().usernameColor = QColor("#FFA500");
-    builder.message().serverReceivedTime =
-        warning.createdAt.isValid() ? warning.createdAt
-                                    : QDateTime::currentDateTimeUtc();
+    builder.message().timestamp = warning.createdAt.isValid()
+                                      ? warning.createdAt
+                                      : QDateTime::currentDateTimeUtc();
     builder.message().messageText = text;
     builder.message().searchText = text;
     builder.message().flags.set(MessageFlag::System);
@@ -4074,8 +4074,8 @@ bool TwitchChannel::tryReplaceLastLiveUpdateAddOrRemove(
         return false;
     }
     auto last = this->lastLiveUpdateMessage_.lock();
-    if (!last || !last->flags.has(op) ||
-        last->serverReceivedTime < now.addSecs(-5) || last->loginName != actor)
+    if (!last || !last->flags.has(op) || last->timestamp < now.addSecs(-5) ||
+        last->loginName != actor)
     {
         return false;
     }

@@ -357,10 +357,10 @@ void TikTokChannel::receive(quint64 generation, tiktok::Batch batch)
         {
             return;
         }
-        std::stable_sort(
-            history.begin(), history.end(), [](const auto &a, const auto &b) {
-                return a->serverReceivedTime < b->serverReceivedTime;
-            });
+        std::stable_sort(history.begin(), history.end(),
+                         [](const auto &a, const auto &b) {
+                             return a->timestamp < b->timestamp;
+                         });
         this->fillInMissingMessages(history);
         history.clear();
     };

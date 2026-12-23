@@ -202,9 +202,8 @@ std::pair<MessagePtrMut, HighlightAlert> makeTikTokMessage(
     builder->loginName = event.author.handle.isEmpty() ? builder->displayName
                                                        : event.author.handle;
     builder->usernameColor = getRandomColor(event.author.id);
-    builder->serverReceivedTime = event.time.isValid()
-                                      ? event.time.toLocalTime()
-                                      : QDateTime::currentDateTime();
+    builder->timestamp = event.time.isValid() ? event.time.toLocalTime()
+                                              : QDateTime::currentDateTime();
     builder->messageText = text;
     builder->searchText = builder->displayName;
     if (!event.author.handle.isEmpty() &&
@@ -229,7 +228,7 @@ std::pair<MessagePtrMut, HighlightAlert> makeTikTokMessage(
         .emplace<ChannelNameElement>(u'#' + channel->getDisplayName(),
                                      channel->channelAvatar())
         ->setLink({Link::JumpToChannel, u":tiktok:"_s + channel->getName()});
-    builder.emplace<TimestampElement>(builder->serverReceivedTime.time());
+    builder.emplace<TimestampElement>(builder->timestamp.time());
     appendTikTokBadges(builder, event.author);
     if (subscription)
     {

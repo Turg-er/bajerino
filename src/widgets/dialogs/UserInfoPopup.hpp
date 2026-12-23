@@ -82,6 +82,7 @@ public:
     void setTikTokData(const TikTokAuthor &author,
                        const ChannelPtr &contextChannel,
                        const ChannelPtr &openingChannel);
+    Split *getSplit() const;
 
 protected:
     bool event(QEvent *event) override;
@@ -371,6 +372,7 @@ private:
         UserRolesView *rolesView = nullptr;
         UserBadgesView *badgesView = nullptr;
 
+        LabelButton *whisperLabel = nullptr;
         LabelButton *usercardLabel = nullptr;
         LabelButton *commentsLabel = nullptr;
         LabelButton *userlogsLabel = nullptr;

@@ -466,15 +466,16 @@ NotebookTab::NotebookTab(Notebook *notebook, Role role)
         this->notebook_->populateTabGroupMenu(this->tabGroupMenu_, this->page);
     });
 
-    this->alwaysVisibleAction_ = new QAction("Always visible", &this->menu_);
-    this->alwaysVisibleAction_->setCheckable(true);
-    this->alwaysVisibleAction_->setToolTip(
-        "Keep this tab visible when Only show live tabs is enabled.");
-    QObject::connect(this->alwaysVisibleAction_, &QAction::toggled, this,
+    this->alwaysShowAction_ =
+        new QAction("Show tab while offline", &this->menu_);
+    this->alwaysShowAction_->setCheckable(true);
+    this->alwaysShowAction_->setToolTip("Show the tab while offline even if "
+                                        "\"Only show live tabs\" is selected");
+    QObject::connect(this->alwaysShowAction_, &QAction::toggled, this,
                      [this](bool checked) {
-                         this->setAlwaysVisible(checked);
+                         this->setAlwaysShow(checked);
                      });
-    this->menu_.addAction(this->alwaysVisibleAction_);
+    this->menu_.addAction(this->alwaysShowAction_);
 
     this->highlightNewMessagesAction_ =
         new QAction("Mark Tab as Unread on New Messages", &this->menu_);
@@ -527,6 +528,8 @@ NotebookTab::NotebookTab(Notebook *notebook, Role role)
         tabColorMenu, &QMenu::aboutToShow, this, [this, resetTabColorAction] {
             resetTabColorAction->setEnabled(this->hasCustomTabColor());
         });
+
+    this->menu_.setToolTipsVisible(true);
 
     this->menu_.addSeparator();
 
@@ -1235,9 +1238,9 @@ void NotebookTab::setVisibleEdgeFlags(bool first, bool last)
     this->update();
 }
 
-void NotebookTab::setAlwaysVisible(bool value)
+void NotebookTab::setAlwaysShow(bool value)
 {
-    if (this->alwaysVisible_ == value)
+    if (this->alwaysShow_ == value)
     {
         return;
     }
@@ -1247,11 +1250,11 @@ void NotebookTab::setAlwaysVisible(bool value)
         getSettings()->tabVisibility.getEnum() ==
             NotebookTabVisibility::LiveOnly;
 
-    this->alwaysVisible_ = value;
-    if (this->alwaysVisibleAction_ != nullptr &&
-        this->alwaysVisibleAction_->isChecked() != value)
+    this->alwaysShow_ = value;
+    if (this->alwaysShowAction_ != nullptr &&
+        this->alwaysShowAction_->isChecked() != value)
     {
-        this->alwaysVisibleAction_->setChecked(value);
+        this->alwaysShowAction_->setChecked(value);
     }
     getApp()->getWindows()->queueSave();
 
@@ -1266,9 +1269,9 @@ void NotebookTab::setAlwaysVisible(bool value)
     this->notebook_->refresh();
 }
 
-bool NotebookTab::isAlwaysVisible() const
+bool NotebookTab::alwaysShow() const
 {
-    return this->alwaysVisible_;
+    return this->alwaysShow_;
 }
 
 bool NotebookTab::reservesXButtonSpace() const
