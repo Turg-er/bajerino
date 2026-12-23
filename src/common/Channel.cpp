@@ -14,6 +14,7 @@
 #include "singletons/Logging.hpp"
 #include "singletons/Settings.hpp"
 #include "util/ChannelHelpers.hpp"
+#include "util/DisplayTime.hpp"
 
 namespace {
 
@@ -836,7 +837,7 @@ MessagePlatform Channel::messagePlatform() const
 }
 
 Channel::Channel(const QString &name, Type type, size_t messagesLimit)
-    : lastDate_(QDate::currentDate())
+    : lastDate_(toDisplayTime(QDateTime::currentDateTime()).date())
     , name_(name)
     , prefixedName_(QStringLiteral("#") + name)
     , messages_(messagesLimit)

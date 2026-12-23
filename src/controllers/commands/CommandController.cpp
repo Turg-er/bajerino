@@ -60,6 +60,7 @@
 #include "singletons/Settings.hpp"
 #include "util/Backup.hpp"
 #include "util/CombinePath.hpp"
+#include "util/DisplayTime.hpp"
 #include "util/MultiChannel.hpp"
 #include "util/QStringHash.hpp"
 #include "util/Twitch.hpp"
@@ -247,7 +248,8 @@ const std::unordered_map<QString, VariableReplacer> COMMAND_VARS{
             (void)(altText);
             (void)(channel);
             (void)(message);
-            return QTime::currentTime().toString(QStringLiteral("HH:mm"));
+            return toDisplayTime(QDateTime::currentDateTime())
+                .toString(QStringLiteral("HH:mm"));
         },
     },
     {

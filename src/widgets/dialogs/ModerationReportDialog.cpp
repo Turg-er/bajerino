@@ -8,6 +8,7 @@
 #include "messages/MessageElement.hpp"
 #include "singletons/Fonts.hpp"
 #include "util/Clipboard.hpp"
+#include "util/DisplayTime.hpp"
 #include "widgets/dialogs/MoltorinoDialogTheme.hpp"
 
 #include <QBrush>
@@ -909,9 +910,10 @@ ModerationReportDialog::ModerationReportDialog(ModerationReportContext context,
 
     auto *contextLabel = new QLabel(
         QStringLiteral("#%1  ·  %2  ·  %3")
-            .arg(this->context_.channelLogin, this->context_.rangeText,
-                 QLocale().toString(this->context_.generatedAtUtc.toLocalTime(),
-                                    QLocale::ShortFormat)),
+            .arg(
+                this->context_.channelLogin, this->context_.rangeText,
+                QLocale().toString(toDisplayTime(this->context_.generatedAtUtc),
+                                   QLocale::ShortFormat)),
         this);
     titleRow->addWidget(contextLabel);
     titleRow->addStretch(1);
@@ -1318,7 +1320,7 @@ void ModerationReportDialog::refreshRows()
         const auto granted =
             row.broadcaster ? QStringLiteral("Broadcaster")
             : row.grantedAt.isValid()
-                ? QLocale().toString(row.grantedAt.toLocalTime(),
+                ? QLocale().toString(toDisplayTime(row.grantedAt),
                                      QLocale::ShortFormat)
                 : QStringLiteral("Unknown");
         const qint64 grantedSortValue =
@@ -1430,7 +1432,7 @@ void ModerationReportDialog::refreshActivity()
         this->activity_->insertRow(tableRow);
         const auto timestamp =
             event.createdAt.isValid()
-                ? QLocale().toString(event.createdAt.toLocalTime(),
+                ? QLocale().toString(toDisplayTime(event.createdAt),
                                      QLocale::ShortFormat)
                 : QStringLiteral("Unknown");
         this->activity_->setItem(tableRow, 0, new QTableWidgetItem(timestamp));
@@ -1736,9 +1738,9 @@ QString ModerationReportDialog::reportText(
         QStringLiteral("Moderation report for #%1")
             .arg(this->context_.channelLogin),
         QStringLiteral("%1 · Generated %2")
-            .arg(rangeText,
-                 QLocale().toString(this->context_.generatedAtUtc.toLocalTime(),
-                                    QLocale::ShortFormat)),
+            .arg(rangeText, QLocale().toString(
+                                toDisplayTime(this->context_.generatedAtUtc),
+                                QLocale::ShortFormat)),
         QString(),
         QStringLiteral("%1 moderators · %2 actions")
             .arg(number(indexes.size()), number(totals.rawTotal())),
@@ -1802,7 +1804,7 @@ QString ModerationReportDialog::reportText(
 
             const auto timestamp =
                 event.createdAt.isValid()
-                    ? QLocale().toString(event.createdAt.toLocalTime(),
+                    ? QLocale().toString(toDisplayTime(event.createdAt),
                                          QLocale::ShortFormat)
                     : QStringLiteral("Unknown");
             auto moderator = event.moderatorLogin.trimmed();

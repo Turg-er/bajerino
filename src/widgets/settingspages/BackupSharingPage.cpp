@@ -9,6 +9,7 @@
 #include "singletons/Settings.hpp"
 #include "singletons/WindowManager.hpp"
 #include "util/Clipboard.hpp"
+#include "util/DisplayTime.hpp"
 
 #include <QAction>
 #include <QApplication>
@@ -887,8 +888,9 @@ void BackupSharingPage::refreshRecoveryFiles()
                     : QStringLiteral("Older backup %1").arg(backupNumber);
             const auto label =
                 QStringLiteral("%1  |  %2")
-                    .arg(version, QLocale().toString(file.lastModified,
-                                                     QLocale::ShortFormat));
+                    .arg(version,
+                         QLocale().toString(toDisplayTime(file.lastModified),
+                                            QLocale::ShortFormat));
             row.backup->addItem(label, fileIndex);
         }
         const bool available = row.backup->count() > 0;

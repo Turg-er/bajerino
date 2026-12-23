@@ -20,6 +20,7 @@
 #include "singletons/Fonts.hpp"
 #include "singletons/Settings.hpp"
 #include "util/Clipboard.hpp"
+#include "util/DisplayTime.hpp"
 #include "util/FuzzyConvert.hpp"
 #include "widgets/buttons/SignalLabel.hpp"
 #include "widgets/dialogs/ChatAutomationDialog.hpp"
@@ -184,7 +185,7 @@ QString formatTimestampStatus(const QString &isoTimestamp)
         return {"Unknown"};
     }
 
-    return parsed.toLocalTime().toString("yyyy-MM-dd h:mm ap");
+    return chatterino::toDisplayTime(parsed).toString("yyyy-MM-dd h:mm ap");
 }
 
 }  // namespace

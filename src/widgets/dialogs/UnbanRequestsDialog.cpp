@@ -10,6 +10,7 @@
 #include "singletons/Fonts.hpp"
 #include "singletons/Settings.hpp"
 #include "singletons/WindowManager.hpp"
+#include "util/DisplayTime.hpp"
 #include "widgets/dialogs/DialogLinkText.hpp"
 #include "widgets/dialogs/MoltorinoDialogTheme.hpp"
 #include "widgets/Window.hpp"
@@ -104,21 +105,21 @@ QString shortRequestAge(const QString &timestamp)
         return days == 1 ? QStringLiteral("1 day ago")
                          : QStringLiteral("%1 days ago").arg(days);
     }
-    return QLocale().toString(time.toLocalTime().date(), QLocale::ShortFormat);
+    return QLocale().toString(toDisplayTime(time).date(), QLocale::ShortFormat);
 }
 
 QString localDateTime(const QString &timestamp)
 {
     const auto time = twitchDate(timestamp);
     return time.isValid()
-               ? QLocale().toString(time.toLocalTime(), QLocale::ShortFormat)
+               ? QLocale().toString(toDisplayTime(time), QLocale::ShortFormat)
                : QStringLiteral("Unknown");
 }
 
 QString localDate(const QString &timestamp)
 {
     const auto time = twitchDate(timestamp);
-    return time.isValid() ? QLocale().toString(time.toLocalTime().date(),
+    return time.isValid() ? QLocale().toString(toDisplayTime(time).date(),
                                                QLocale::LongFormat)
                           : QStringLiteral("Unknown");
 }
@@ -1362,10 +1363,10 @@ void UnbanRequestsDialog::updateViewerHistoryLine()
             if (followedAt.isValid() && !age.isEmpty())
             {
                 facts.push_back(QStringLiteral("Following %1").arg(age));
-                details.push_back(
-                    QStringLiteral("Followed on %1")
-                        .arg(QLocale().toString(followedAt.toLocalTime().date(),
-                                                QLocale::LongFormat)));
+                details.push_back(QStringLiteral("Followed on %1")
+                                      .arg(QLocale().toString(
+                                          toDisplayTime(followedAt).date(),
+                                          QLocale::LongFormat)));
             }
             else
             {

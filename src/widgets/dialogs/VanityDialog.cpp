@@ -26,6 +26,7 @@
 #include "singletons/Settings.hpp"
 #include "singletons/Theme.hpp"
 #include "singletons/WindowManager.hpp"
+#include "util/DisplayTime.hpp"
 #include "widgets/buttons/Button.hpp"
 #include "widgets/buttons/SvgButton.hpp"
 #include "widgets/helper/Line.hpp"
@@ -264,7 +265,7 @@ bool isTwitchEventBadgeActive(const TwitchEventBadge &badge,
 QString twitchEventBadgeDescription(const TwitchEventBadge &badge)
 {
     const auto date =
-        badge.endAt.toLocalTime().toString(QStringLiteral("MMM d, yyyy"));
+        toDisplayTime(badge.endAt).toString(QStringLiteral("MMM d, yyyy"));
     if (badge.free.value_or(false))
     {
         return QStringLiteral("Free for a limited time. Available until %1.")

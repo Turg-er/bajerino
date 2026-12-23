@@ -339,9 +339,8 @@ void YouTubeChannel::failPendingMessage(QStringView localMessageID,
         return;
     }
 
-    auto failure = std::const_pointer_cast<Message>(
-        makeSystemMessage(u"Failed to send YouTube message: "_s + error,
-                          existing->timestamp.time()));
+    auto failure = std::const_pointer_cast<Message>(makeSystemMessage(
+        u"Failed to send YouTube message: "_s + error, existing->timestamp));
     failure->id = existing->id;
     failure->channelName = this->getName();
     failure->platform = MessagePlatform::YouTube;

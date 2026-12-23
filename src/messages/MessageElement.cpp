@@ -26,6 +26,7 @@
 #include "singletons/Theme.hpp"
 #include "singletons/WindowManager.hpp"
 #include "util/DebugCount.hpp"
+#include "util/DisplayTime.hpp"
 #include "util/Helpers.hpp"
 #include "util/Variant.hpp"
 
@@ -37,6 +38,7 @@
 #include <QRegularExpression>
 #include <QTextLayout>
 #include <QTimer>
+#include <QTimeZone>
 #include <QVarLengthArray>
 
 #include <algorithm>
@@ -2711,19 +2713,21 @@ std::string_view MentionElement::type() const
 
 // TIMESTAMP
 TimestampElement::TimestampElement()
-    : TimestampElement(getApp()->isTest() ? QTime::fromMSecsSinceStartOfDay(0)
-                                          : QTime::currentTime())
+    : TimestampElement(getApp()->isTest()
+                           ? QDateTime::fromMSecsSinceEpoch(0, QTimeZone::utc())
+                           : QDateTime::currentDateTime())
 {
 }
 
 TimestampElement::TimestampElement(MessageElementFlags extraFlags)
-    : TimestampElement(getApp()->isTest() ? QTime::fromMSecsSinceStartOfDay(0)
-                                          : QTime::currentTime(),
+    : TimestampElement(getApp()->isTest()
+                           ? QDateTime::fromMSecsSinceEpoch(0, QTimeZone::utc())
+                           : QDateTime::currentDateTime(),
                        extraFlags)
 {
 }
 
-TimestampElement::TimestampElement(QTime time)
+TimestampElement::TimestampElement(QDateTime time)
     : MessageElement(MessageElementFlag::Timestamp)
     , time_(time)
     , element_(this->formatTime(time))
@@ -2731,7 +2735,7 @@ TimestampElement::TimestampElement(QTime time)
     assert(this->element_ != nullptr);
 }
 
-TimestampElement::TimestampElement(QTime time,
+TimestampElement::TimestampElement(QDateTime time,
                                    const MessageElementFlags extraFlags)
     : MessageElement(extraFlags | MessageElementFlag::Timestamp)
     , time_(time)
@@ -2741,7 +2745,8 @@ TimestampElement::TimestampElement(QTime time,
 }
 
 TimestampElement::TimestampElement(TimestampElement::CloneConstructorTag,
-                                   QTime time, const MessageElementFlags flags)
+                                   QDateTime time,
+                                   const MessageElementFlags flags)
     : MessageElement(flags)
     , time_(time)
     , element_(this->formatTime(time))
@@ -2755,9 +2760,11 @@ void TimestampElement::addToContainer(MessageLayoutContainer &container,
     if (this->matchesFlags(ctx.flags))
     {
         this->setTooltip(this->getTooltip());
-        if (getSettings()->timestampFormat != this->format_)
+        if (getSettings()->timestampFormat != this->format_ ||
+            getSettings()->timeZone != this->timeZone_)
         {
             this->format_ = getSettings()->timestampFormat.getValue();
+            this->timeZone_ = getSettings()->timeZone.getValue();
             this->element_.reset(this->formatTime(this->time_));
         }
 
@@ -2765,11 +2772,12 @@ void TimestampElement::addToContainer(MessageLayoutContainer &container,
     }
 }
 
-TextElement *TimestampElement::formatTime(const QTime &time)
+TextElement *TimestampElement::formatTime(const QDateTime &time)
 {
     static QLocale locale("en_US");
 
-    QString format = locale.toString(time, getSettings()->timestampFormat);
+    QString format = locale.toString(toDisplayTime(time).time(),
+                                     getSettings()->timestampFormat);
 
     auto *text = new TextElement(format, this->getFlags(), MessageColor::System,
                                  FontStyle::TimestampMedium);
@@ -2789,7 +2797,7 @@ QJsonObject TimestampElement::toJson() const
 {
     auto base = MessageElement::toJson();
     base["type"_L1] = u"TimestampElement"_s;
-    base["time"_L1] = this->time_.toString(Qt::ISODate);
+    base["time"_L1] = this->time_.time().toString(Qt::ISODate);
     base["element"_L1] = this->element_->toJson();
     base["format"_L1] = this->format_;
 

@@ -102,7 +102,7 @@ struct Line {
     // badges, only the ones looked up by user id
     QVariantMap tags;
     QString userText;
-    QTime time = QTime::currentTime();
+    QDateTime time = QDateTime::currentDateTime();
 };
 
 MessagePtr build(TwitchChannel &channel, const Line &line)
@@ -334,7 +334,7 @@ void addFollow(TwitchChannel &channel, const QString &id, const QString &login,
     post(channel, {.user = {.id = id, .login = login, .displayName = name},
                    .action = "followed",
                    .type = EventType::Follow,
-                   .time = followedAt.toLocalTime().time()});
+                   .time = followedAt.toLocalTime()});
 }
 
 void addUserNotice(const Communi::IrcMessage &message, TwitchChannel &channel)

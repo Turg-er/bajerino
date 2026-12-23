@@ -243,6 +243,7 @@ WindowManager::WindowManager(const Args &appArgs_, const Paths &paths,
     this->forceLayoutChannelViewsListener.add(
         settings.hideMessageTimestampsWhenLive);
     this->forceLayoutChannelViewsListener.add(settings.timestampFormat);
+    this->forceLayoutChannelViewsListener.add(settings.timeZone);
     this->forceLayoutChannelViewsListener.add(
         settings.clientDetectionDisplayMode);
     this->forceLayoutChannelViewsListener.add(

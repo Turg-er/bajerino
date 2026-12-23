@@ -9,6 +9,7 @@
 #    include "singletons/Fonts.hpp"
 #    include "singletons/Settings.hpp"
 #    include "singletons/WindowManager.hpp"
+#    include "util/DisplayTime.hpp"
 #    include "widgets/dialogs/DialogLinkText.hpp"
 #    include "widgets/dialogs/MoltorinoDialogTheme.hpp"
 #    include "widgets/Window.hpp"
@@ -86,14 +87,14 @@ QString relativeQueueTime(const QString &timestamp)
         return days == 1 ? QStringLiteral("1 day ago")
                          : QStringLiteral("%1 days ago").arg(days);
     }
-    return QLocale().toString(time.toLocalTime().date(), QLocale::ShortFormat);
+    return QLocale().toString(toDisplayTime(time).date(), QLocale::ShortFormat);
 }
 
 QString localQueueTime(const QString &timestamp)
 {
     const auto time = QDateTime::fromString(timestamp, Qt::ISODate);
     return time.isValid()
-               ? QLocale().toString(time.toLocalTime(), QLocale::ShortFormat)
+               ? QLocale().toString(toDisplayTime(time), QLocale::ShortFormat)
                : QStringLiteral("Unknown time");
 }
 

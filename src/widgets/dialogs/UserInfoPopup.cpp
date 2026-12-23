@@ -66,6 +66,7 @@
 #include "singletons/WindowManager.hpp"
 #include "util/BajerinoHelpers.hpp"
 #include "util/Clipboard.hpp"
+#include "util/DisplayTime.hpp"
 #include "util/FormatTime.hpp"
 #include "util/Helpers.hpp"
 #include "util/IncognitoBrowser.hpp"
@@ -133,7 +134,6 @@
 #include <QStringBuilder>
 #include <QSvgRenderer>
 #include <QTimer>
-#include <QTimeZone>
 #include <QToolTip>
 #include <QUrl>
 #include <QUrlQuery>
@@ -1104,7 +1104,7 @@ QString formatIvrDate(const QString &isoTimestamp)
         return {};
     }
 
-    return timestamp.toLocalTime().date().toString(Qt::ISODate);
+    return toDisplayTime(timestamp).date().toString(Qt::ISODate);
 }
 
 int completeCalendarMonthsBetween(const QDate &from, const QDate &to)
@@ -1244,15 +1244,17 @@ QDate usercardMessageDate(const MessagePtr &message)
         return {};
     }
 
-    return message->timestamp.toLocalTime().date();
+    return toDisplayTime(message->timestamp).date();
 }
 
 MessagePtr makeUsercardDateSeparator(const QDate &date)
 {
+    auto midnight = toDisplayTime(QDateTime::currentDateTime());
+    midnight.setDate(date);
+    midnight.setTime(QTime(0, 0));
     auto separator = std::const_pointer_cast<Message>(makeSystemMessage(
-        QLocale().toString(date, QLocale::LongFormat), QTime(0, 0)));
-    separator->timestamp =
-        QDateTime(date, QTime(0, 0), QTimeZone::systemTimeZone());
+        QLocale().toString(date, QLocale::LongFormat), midnight));
+    separator->timestamp = midnight;
     return separator;
 }
 
@@ -1497,7 +1499,7 @@ MessagePtr makeUsercardModLogMessage(const GqlUsercardMessage &message,
                            MessageFlag::InvalidReplyTarget);
     }
 
-    builder.emplace<TimestampElement>(sentAt.time());
+    builder.emplace<TimestampElement>(sentAt);
     builder
         .emplace<TextElement>(displayName + u":"_s,
                               MessageElementFlag::Username, userColor,
@@ -4934,7 +4936,7 @@ void UserInfoPopup::updateUserData()
             const auto createdAt =
                 QDateTime::fromString(user.createdAt, Qt::ISODateWithMs);
             this->ui_.createdDateLabel->setText(TEXT_CREATED.arg(
-                createdAt.toLocalTime().date().toString(Qt::ISODate)));
+                toDisplayTime(createdAt).date().toString(Qt::ISODate)));
             this->ui_.createdDateLabel->setToolTip(
                 formatLongFriendlyDuration(createdAt,
                                            QDateTime::currentDateTimeUtc()) +
@@ -5617,9 +5619,10 @@ void UserInfoPopup::updateKickUserData()
             channel.user.username, self->underlyingChannel_->getName()));
         if (getSettings()->showUsercardCreatedDate)
         {
-            self->ui_.createdDateLabel->setText(TEXT_CREATED.arg(
-                channel.chatroom.createdAt.toLocalTime().date().toString(
-                    Qt::ISODate)));
+            self->ui_.createdDateLabel->setText(
+                TEXT_CREATED.arg(toDisplayTime(channel.chatroom.createdAt)
+                                     .date()
+                                     .toString(Qt::ISODate)));
             self->ui_.createdDateLabel->setToolTip(
                 formatLongFriendlyDuration(channel.chatroom.createdAt,
                                            QDateTime::currentDateTimeUtc()) +
