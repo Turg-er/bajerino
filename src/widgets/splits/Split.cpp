@@ -22,6 +22,7 @@
 #include "providers/twitch/ChannelManagement.hpp"
 #include "providers/twitch/TwitchAccount.hpp"
 #include "providers/twitch/TwitchChannel.hpp"
+#include "providers/twitch/TwitchCommon.hpp"
 #include "providers/twitch/TwitchIrcServer.hpp"
 #include "providers/youtube/YouTubeAccount.hpp"
 #include "providers/youtube/YouTubeChannel.hpp"
@@ -3272,7 +3273,8 @@ void Split::openSubPage()
 
     if (auto *twitchChannel = dynamic_cast<TwitchChannel *>(channel.get()))
     {
-        QDesktopServices::openUrl(twitchChannel->subscriptionUrl());
+        QDesktopServices::openUrl(
+            twitchChannelSubscriptionURL(twitchChannel->getName()));
     }
 }
 

@@ -60,6 +60,11 @@ void SettingsDialogTab::themeChangedEvent()
                                                  : appearance.text.name()));
 }
 
+SettingsPage *SettingsDialogTab::getPage() const
+{
+    return this->page_;
+}
+
 SettingsPage *SettingsDialogTab::page()
 {
     if (this->page_)
@@ -69,11 +74,6 @@ SettingsPage *SettingsDialogTab::page()
 
     this->page_ = this->lazyPage_();
     this->page_->setTab(this);
-    return this->page_;
-}
-
-SettingsPage *SettingsDialogTab::createdPage() const
-{
     return this->page_;
 }
 

@@ -108,7 +108,7 @@ void handleModerateMessage(
     }
 
     builder.setMessageAndSearchText(text);
-    builder->timeoutUser = action.userLogin.qt();
+    builder->targetUser = action.userLogin.qt();
 
     auto msg = builder.release();
     runInGuiThread([chan = chan->sharedFromThis(), msg, time] {
@@ -162,7 +162,7 @@ void handleModerateMessage(
     }
 
     builder.setMessageAndSearchText(text);
-    builder->timeoutUser = action.userLogin.qt();
+    builder->targetUser = action.userLogin.qt();
 
     auto msg = builder.release();
     runInGuiThread([chan = chan->sharedFromThis(), msg, time] {

@@ -1266,6 +1266,8 @@ set(SOURCE_FILES
         widgets/splits/SplitCommon.hpp
         widgets/splits/SplitContainer.cpp
         widgets/splits/SplitContainer.hpp
+        widgets/splits/SplitContainerNode.cpp
+        widgets/splits/SplitContainerNode.hpp
         widgets/splits/SplitHeader.cpp
         widgets/splits/SplitHeader.hpp
         widgets/splits/SplitInput.cpp
@@ -1510,8 +1512,8 @@ if(MOLTORINO_TIKTOK_ACCOUNTS)
     if(OPENSSL_VERSION VERSION_LESS 3.0)
         message(FATAL_ERROR "TikTok accounts require OpenSSL 3.0 or newer")
     endif()
-    # Keep this definition consistent with the library's precompiled header.
-    target_compile_definitions(${LIBRARY_PROJECT} PRIVATE
+    # Tests reuse this library's precompiled header and need the same definition.
+    target_compile_definitions(${LIBRARY_PROJECT} PUBLIC
         MOLTORINO_HAVE_TIKTOK_ACCOUNTS=1)
 endif()
 configure_file(providers/tiktok/TikTokSigning.LICENSE.txt
@@ -1893,40 +1895,22 @@ endif()
 
 # Configure compiler warnings
 if (MSVC)
-  # Change flags for RelWithDebInfo
-
-  # Default: "/debug /INCREMENTAL"
-  # Changes:
-  #   - Disable incremental linking to reduce padding
-  #   - Enable all optimizations - by default when /DEBUG is specified,
-  #     these optimizations will be disabled. We need /DEBUG to generate a PDB.
-  # See https://gitlab.kitware.com/cmake/cmake/-/issues/20812 for more details.
-  set(CMAKE_EXE_LINKER_FLAGS_RELWITHDEBINFO "/DEBUG /INCREMENTAL:NO /OPT:REF,ICF,LBR")
-
-  # Use the function inlining level from 'Release' mode (2).
-  string(REPLACE "/Ob1" "/Ob2" CMAKE_CXX_FLAGS_RELWITHDEBINFO "${CMAKE_CXX_FLAGS_RELWITHDEBINFO}")
-
-  # Configure warnings
-
-  # Someone adds /W3 before we add /W4.
-  # This makes sure, only /W4 is specified.
-  string(REPLACE "/W3" "/W4" CMAKE_CXX_FLAGS "${CMAKE_CXX_FLAGS}")
-  # 4100 - "unreferenced formal parameter"
-  #        There are a lot of functions and methods where
-  #        an argument was given a name but never used.
-  #        There's a clang-tidy rule that will catch this
-  #        for new/updated functions/methods.
-  #
-  # 4267 - "possible loss of data in return"
-  #        These are implicit conversions from size_t to int/qsizetype.
-  #        We don't use size_t in a lot of cases, since
-  #        Qt doesn't use it - it uses int (or qsizetype in Qt6).
-  #
-  # 4458 - "declaration of 'identifier' hides class member"
-  #        We have a rule of exclusively using `this->`
-  #        to access class members, thus it's fine to reclare a variable
-  #        with the same name as a class member.
-  target_compile_options(${LIBRARY_PROJECT} PUBLIC
+    # 4100 - "unreferenced formal parameter"
+    #        There are a lot of functions and methods where
+    #        an argument was given a name but never used.
+    #        There's a clang-tidy rule that will catch this
+    #        for new/updated functions/methods.
+    #
+    # 4267 - "possible loss of data in return"
+    #        These are implicit conversions from size_t to int/qsizetype.
+    #        We don't use size_t in a lot of cases, since
+    #        Qt doesn't use it - it uses int (or qsizetype in Qt6).
+    #
+    # 4458 - "declaration of 'identifier' hides class member"
+    #        We have a rule of exclusively using `this->`
+    #        to access class members, thus it's fine to reclare a variable
+    #        with the same name as a class member.
+    target_compile_options(${LIBRARY_PROJECT} PUBLIC
         /W4
         # 5038 - warnings about initialization order
         /w15038

@@ -13,6 +13,7 @@
 #include "mocks/EmoteController.hpp"
 #include "singletons/WindowManager.hpp"
 #include "Test.hpp"
+#include "widgets/splits/SplitContainerNode.hpp"
 
 #include <QCoreApplication>
 #include <QEvent>
@@ -73,12 +74,12 @@ TEST(SplitContainer, EmptyDescriptorCanAddAndRemoveSplit)
     container.applyFromDescriptor(ContainerNodeDescriptor{});
 
     EXPECT_EQ(container.getBaseNode()->getType(),
-              SplitContainer::Node::Type::EmptyRoot);
+              SplitContainerNode::Type::EmptyRoot);
 
     auto *split = container.appendNewSplit(false);
     container.deleteSplit(split);
 
     EXPECT_EQ(container.getBaseNode()->getType(),
-              SplitContainer::Node::Type::EmptyRoot);
+              SplitContainerNode::Type::EmptyRoot);
     QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
 }

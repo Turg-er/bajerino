@@ -139,6 +139,14 @@ enum class BadgeAlignmentMode : int {
     Chatterino = 1,
 };
 
+enum class PlatformIconVisibility : uint8_t {
+    Off,
+    Always,
+    TwitchOnly,
+    KickOnly,
+    MultiChatOnly,
+};
+
 constexpr std::optional<std::string_view> qmagicenumDisplayName(
     EmoteTooltipScale value) noexcept
 {
@@ -167,6 +175,23 @@ constexpr std::optional<std::string_view> qmagicenumDisplayName(
 
         case TwitchChannelMode::BajerinoAnonymous:
             return "Bajerino anonymous";
+    }
+}
+
+constexpr std::optional<std::string_view> qmagicenumDisplayName(
+    PlatformIconVisibility value) noexcept
+{
+    switch (value)
+    {
+        case PlatformIconVisibility::TwitchOnly:
+            return "Twitch Only";
+        case PlatformIconVisibility::KickOnly:
+            return "Kick Only";
+        case PlatformIconVisibility::MultiChatOnly:
+            return "Multi Chat Only";
+        case PlatformIconVisibility::Off:
+        case PlatformIconVisibility::Always:
+            return {};
     }
 }
 
@@ -293,6 +318,10 @@ public:
         "/appearance/messages/hideDeletionActions", false};
     BoolSetting colorizeNicknames = {"/appearance/messages/colorizeNicknames",
                                      true};
+    BoolSetting readableUsernameColors = {
+        "/appearance/messages/readableUsernameColors",
+        true,
+    };
     EnumSetting<UsernameDisplayMode> usernameDisplayMode = {
         "/appearance/messages/usernameDisplayMode",
         UsernameDisplayMode::UsernameAndLocalizedName};
@@ -863,6 +892,9 @@ public:
 
     BoolSetting connectAnonymouslyWhenBanned = {
         "/misc/connectAnonymouslyWhenBanned", true};
+    EnumStringSetting<PlatformIconVisibility> headerPlatformIcon = {
+        "/misc/x-7tv/splitheader/showPlatformIcon",
+        PlatformIconVisibility::Off};
 
     EnumStringSetting<ChatSendProtocol> chatSendProtocol = {
         "/misc/chatSendProtocol", ChatSendProtocol::Default};

@@ -24,6 +24,7 @@ class QSpacerItem;
 namespace chatterino {
 
 class SvgButton;
+class SvgWidget;
 class DrawnButton;
 class LabelButton;
 class Label;
@@ -47,6 +48,7 @@ public:
     void updateIcons();
     void updatePinButton();
     void updatePredictionButton();
+    void updatePlatformIcon();
     // Invoked when SplitHeader should update anything refering to a TwitchChannel's mode
     // has changed (e.g. sub mode toggled)
     void updateRoomModes();
@@ -103,6 +105,7 @@ private:
     DrawnButton *dropdownButton_{};
     Label *titleLabel_{};
     QSpacerItem *autoModHeaderBalance_{};
+    SvgWidget *platformIcon_{};
 
     LabelButton *modeButton_{};
     SvgButton *recordingButton_{};

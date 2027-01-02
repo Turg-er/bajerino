@@ -12,6 +12,8 @@
 #include <boost/beast/ssl.hpp>
 #include <boost/beast/websocket.hpp>
 #include <boost/beast/websocket/ssl.hpp>
+#include <boost/certify/extensions.hpp>
+#include <boost/certify/https_verification.hpp>
 #include <boost/container_hash/hash.hpp>
 #include <boost/json.hpp>
 
@@ -398,13 +400,21 @@ void Session::startSSLHandshake()
     // Set a timeout on the operation
     beast::get_lowest_layer(this->ws).expires_after(std::chrono::seconds(30));
 
-    // Set SNI Hostname (many hosts need this to handshake successfully)
-    if (!SSL_set_tlsext_host_name(this->ws.next_layer().native_handle(),
-                                  this->host.c_str()))
+    beast::error_code ec;
+    // Set the server hostname to match against the DNS subject alternative name
+    // (SAN) entries of `host`.
+    boost::certify::set_server_hostname(this->ws.next_layer(), this->host, ec);
+    if (ec)
     {
-        auto ec = beast::error_code(static_cast<int>(::ERR_get_error()),
-                                    boost::asio::error::get_ssl_category());
-        this->fail(ec, "connect");
+        this->fail(ec, "connect - setting server hostname");
+        return;
+    }
+
+    // Set SNI Hostname (many hosts need this to handshake successfully)
+    boost::certify::sni_hostname(this->ws.next_layer(), this->host, ec);
+    if (ec)
+    {
+        this->fail(ec, "connect - setting SNI hostname");
         return;
     }
 

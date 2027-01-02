@@ -5,6 +5,8 @@ on:
   push:
     branches:
       - master
+      - "bugfix-release/**"
+      - "release/*"
   pull_request:
   merge_group:
 

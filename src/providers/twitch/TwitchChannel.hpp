@@ -36,7 +36,6 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
-#include <mutex>
 #include <optional>
 #include <unordered_map>
 
@@ -312,7 +311,6 @@ public:
     std::weak_ptr<TwitchChannel> weakFromThis();
 
     void initialize();
-    int chatterCount() const;
     void refreshChatters();
 
     // Channel methods
@@ -386,9 +384,6 @@ public:
                         const TwitchAccount &moderator);
 
     // Data
-    const QString &subscriptionUrl();
-    const QString &channelUrl();
-    const QString &popoutPlayerUrl();
     bool isLive() const override;
     bool isRerun() const override;
     QString roomId() const;
@@ -652,6 +647,11 @@ public:
     void updateDisplayName(const QString &displayName);
 
     /**
+     * Returns the localized name of the user
+     **/
+    const QString &getLocalizedName() const override;
+
+    /**
      * Sync the text of the send wait timer to the actual time remaining.
      */
     void syncSendWaitTimer();
@@ -778,11 +778,6 @@ private:
 
     void onLiveStatusChanged(bool isLive, bool isInitialUpdate);
 
-    /**
-     * Returns the localized name of the user
-     **/
-    const QString &getLocalizedName() const override;
-
     QString prepareMessage(const QString &message,
                            int duplicateNonce = 0) const;
     void setActiveChatWarning(std::optional<ChatWarning> warning,
@@ -834,12 +829,8 @@ private:
                             const TwitchAccount &moderator, QString textHint);
 
     // Data
-    int chatterCount_{};
     std::atomic<bool> chatterFetchInFlight_{false};
     QDateTime lastChatterRefreshAt_;
-    const QString subscriptionUrl_;
-    const QString channelUrl_;
-    const QString popoutPlayerUrl_;
 
     UniqueAccess<StreamStatus> streamStatus_;
     mutable UniqueAccess<QCache<QString, QString>> monitoredMessages_;
@@ -953,8 +944,11 @@ private:
     bool staff_ = false;
     UniqueAccess<QString> roomID_;
 
-    // --
+    /// Stores the last message sent in the channel by the current user.
+    ///
+    /// This is used to figure out if and when to add our magic message suffix on the next message sent.
     QString lastSentMessage_;
+
     QObject lifetimeGuard_;
     QTimer chattersListTimer_;
     QTimer threadClearTimer_;

@@ -265,6 +265,8 @@ template SettingWidget *SettingWidget::dropdown<TwitchChannelMode>(
     const QString &label, EnumStringSetting<TwitchChannelMode> &setting);
 template SettingWidget *SettingWidget::dropdown<KickConnectionPreference>(
     const QString &label, EnumStringSetting<KickConnectionPreference> &setting);
+template SettingWidget *SettingWidget::dropdown<PlatformIconVisibility>(
+    const QString &label, EnumStringSetting<PlatformIconVisibility> &setting);
 
 template SettingWidget *SettingWidget::dropdown<BrowserManifestFormat>(
     const QString &label, EnumStringSetting<BrowserManifestFormat> &setting);

@@ -314,6 +314,7 @@ void LoggingChannel::addMessage(const MessagePtr &message,
                 // but it's not worth storing just for this edge case
                 rootMessageChatter = message->replyThread->root()->loginName;
             }
+
             if (!rootMessageChatter.isEmpty())
             {
                 messageText.insert(colonIndex + 1, " @" + rootMessageChatter);

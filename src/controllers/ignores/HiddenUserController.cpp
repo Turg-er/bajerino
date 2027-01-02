@@ -327,7 +327,7 @@ bool HiddenUserController::shouldHideMessage(const Message &message) const
 
     if (this->isHidden(*cache, message.platform, message.userID,
                        message.loginName, message.displayName) ||
-        this->isHidden(*cache, message.platform, {}, message.timeoutUser))
+        this->isHidden(*cache, message.platform, {}, message.targetUser))
     {
         return true;
     }

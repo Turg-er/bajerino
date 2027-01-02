@@ -616,7 +616,7 @@ MessagePtrMut YouTubeMessageBuilder::makeSystemEvent(
                 target = ban.targetChannelId.isEmpty() ? u"a user"_s
                                                        : ban.targetChannelId;
             }
-            builder->timeoutUser = target;
+            builder->targetUser = target;
             rememberAuthor(channel->getName(), {},
                            YouTubeAuthor{
                                .channelId = ban.targetChannelId,
@@ -672,7 +672,7 @@ MessagePtrMut YouTubeMessageBuilder::makeSystemEvent(
             {
                 target = u"a user"_s;
             }
-            builder->timeoutUser = target;
+            builder->targetUser = target;
             rememberAuthor(channel->getName(), {},
                            YouTubeAuthor{
                                .channelId = source.targetAuthorChannelID,

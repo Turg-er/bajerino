@@ -223,6 +223,15 @@ TEST(TwitchChannel, BttvLiveUpdatesOnlyAffectSelectedSource)
     EXPECT_TRUE(channel->bttvEmotes()->empty());
 }
 
+TEST(TwitchChannel, NameOptions)
+{
+    LiveUpdateApplication app;
+    auto channel = std::make_shared<TwitchChannel>("testchannel");
+    ASSERT_EQ(channel->getName(), "testchannel");
+    ASSERT_EQ(channel->getDisplayName(), "testchannel");
+    ASSERT_EQ(channel->getLocalizedName(), "testchannel");
+}
+
 }  // namespace chatterino
 
 namespace chatterino::detail {

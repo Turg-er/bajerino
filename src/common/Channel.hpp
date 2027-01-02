@@ -121,7 +121,7 @@ public:
     void addMessagesAtStart(const std::vector<MessagePtr> &messages_);
 
     void addSystemMessage(const QString &contents);
-    void addSystemMessage(const QString &contents, const QString &timeoutUser);
+    void addSystemMessage(const QString &contents, const QString &targetUser);
     void addSystemMessage(const QString &contents, MessageFlags extraFlags);
 
     /// Inserts the given messages in order by Message::timestamp.

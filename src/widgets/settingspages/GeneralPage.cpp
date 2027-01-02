@@ -1274,6 +1274,9 @@ void GeneralPage::initLayout(GeneralPageView &layout)
     layout.addTitle("Advanced");
 
     layout.addSubtitle("Chat title");
+    SettingWidget::dropdown("Show platform icon", s.headerPlatformIcon)
+        ->setTooltip("Show whether the channel is on Twitch or Kick")
+        ->addTo(layout);
     layout.addDescription("In live channels show:");
     SettingWidget::checkbox("Uptime", s.headerUptime)
         ->setTooltip("Show how long the channel has been live")
@@ -1676,6 +1679,12 @@ void GeneralPage::initLayout(GeneralPageView &layout)
                             s.colorizeNicknames)
         ->setTooltip("Grant a random color to users who never set a color for "
                      "themselves")
+        ->addTo(layout);
+
+    SettingWidget::checkbox("Readable username colors",
+                            s.readableUsernameColors)
+        ->setTooltip(
+            "Adjust username colors to be readable on the current theme.")
         ->addTo(layout);
 
     SettingWidget::checkbox("Mention users with a comma",

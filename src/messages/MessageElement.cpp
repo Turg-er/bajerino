@@ -1838,6 +1838,9 @@ void TextElement::addWordsToContainer(const QStringList &words,
 
     if (this->matchesFlags(ctx.flags))
     {
+        const bool normalize = !this->color_.isUsernameColor() ||
+                               getSettings()->readableUsernameColors;
+
         if (this->getFlags().has(MessageElementFlag::RepeatedMessageCounter))
         {
             container.ensureSingleSpaceBeforeNextElement();
@@ -1892,7 +1895,10 @@ void TextElement::addWordsToContainer(const QStringList &words,
             auto getTextLayoutElement = [&](QString text, QSizeF size,
                                             bool hasTrailingSpace) {
                 auto color = this->color_.getColor(ctx.messageColors);
-                app->getThemes()->normalizeColor(color);
+                if (normalize)
+                {
+                    app->getThemes()->normalizeColor(color);
+                }
 
                 auto *e = new TextLayoutElement(
                     *this, text, size, color, effectiveStyle,
@@ -2355,11 +2361,16 @@ void SingleLineTextElement::addToContainer(MessageLayoutContainer &container,
     {
         auto metrics =
             app->getFonts()->getFontMetrics(this->style_, container.getScale());
+        const bool normalize = !this->color_.isUsernameColor() ||
+                               getSettings()->readableUsernameColors;
 
         auto getTextLayoutElement = [&](QString text, qreal width,
                                         bool hasTrailingSpace) {
             auto color = this->color_.getColor(ctx.messageColors);
-            app->getThemes()->normalizeColor(color);
+            if (normalize)
+            {
+                app->getThemes()->normalizeColor(color);
+            }
 
             auto *e = new TextLayoutElement(
                 *this, text, QSizeF(width, metrics.height()), color,
@@ -2612,7 +2623,7 @@ MentionElement::MentionElement(const QString &displayName, QString loginName_,
                                MessageElementFlags messageFlags)
     : TextElement(displayName, messageFlags)
     , fallbackColor_(fallbackColor_)
-    , userColor_(userColor_)
+    , userColor_(userColor_.asUsernameColor())
     , userLoginName_(std::move(loginName_))
 {
 }
@@ -2622,7 +2633,7 @@ MentionElement::MentionElement(QStringList &&words, MessageColor fallbackColor_,
     : TextElement(std::move(words),
                   {MessageElementFlag::Text, MessageElementFlag::Mention})
     , fallbackColor_(fallbackColor_)
-    , userColor_(userColor_)
+    , userColor_(userColor_.asUsernameColor())
 {
 }
 
@@ -2632,7 +2643,8 @@ MentionElement::MentionElement(const QString &displayName, QString loginName_,
     : TextElement(displayName,
                   {MessageElementFlag::Text, MessageElementFlag::Mention})
     , fallbackColor_(fallbackColor_)
-    , userColor_(userColor_.isValid() ? userColor_ : fallbackColor_)
+    , userColor_(userColor_.isValid() ? MessageColor::username(userColor_)
+                                      : fallbackColor_)
     , userLoginName_(std::move(loginName_))
 {
 }

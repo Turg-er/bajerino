@@ -700,7 +700,7 @@ MessagePtrMut KickMessageBuilder::makeTimeoutMessage(KickChannel *channel,
     builder.emplaceSystemTextAndUpdate(".", text);
     builder->messageText = text;
     builder->searchText = text;
-    builder->timeoutUser = timedOutUsername.toLower();
+    builder->targetUser = timedOutUsername.toLower();
 
     return builder.release();
 }
@@ -755,7 +755,7 @@ MessagePtrMut KickMessageBuilder::makeUntimeoutMessage(KickChannel *channel,
     builder.emplaceSystemTextAndUpdate(".", text);
     builder->messageText = text;
     builder->searchText = text;
-    builder->timeoutUser = timedOutUsername;
+    builder->targetUser = timedOutUsername;
 
     return builder.release();
 }

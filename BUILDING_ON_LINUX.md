@@ -17,7 +17,7 @@ The built binary should be exportable from the final image & able to run on your
 ### Debian 13 (trixie) or later
 
 ```sh
-sudo apt install qt6-base-dev qt6-svg-dev qt6-image-formats-plugins libboost-dev libnotify-dev libssl-dev pkg-config cmake g++ git hunspell libwebp-dev libvpx-dev libyuv-dev libsecret-1-dev libwebkit2gtk-4.1-dev libjson-glib-dev ffmpeg
+sudo apt install qt6-base-dev qt6-svg-dev qt6-image-formats-plugins libboost-dev libnotify-dev libssl-dev pkg-config cmake g++ git libhunspell-dev libwebp-dev libvpx-dev libyuv-dev libsecret-1-dev libwebkit2gtk-4.1-dev libjson-glib-dev ffmpeg
 ```
 
 ### Arch Linux

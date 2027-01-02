@@ -8,7 +8,8 @@ on:
   push:
     branches:
       - master
-      - main
+      - "bugfix-release/**"
+      - "release/*"
 
 jobs:
   eventsub-test:
